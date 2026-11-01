@@ -13,7 +13,7 @@ local ResourceBar = {}
 ResourceBar.__index = ResourceBar
 Chonk.ResourceBar = ResourceBar
 
--- Only the fill StatusBar ever receives secrets.
+-- Only StatusBars ever receive secrets: the fill and the heal prediction segments.
 -- bg/border/text hang off the container so the BarValue aspect can't spread to them.
 function Chonk.CreateResourceBar(desc)
 	local self = setmetatable({}, ResourceBar)
@@ -21,6 +21,7 @@ function Chonk.CreateResourceBar(desc)
 	self.desc = desc
 	self.powerType = desc.powerType
 	self.segmented = (desc.kind == "segmented")
+	self.isAuraBar = (desc.source == "aurabar")
 
 	local container = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
 	container:SetFrameStrata("MEDIUM")
@@ -88,8 +89,54 @@ local function eff(ov, def, key)
 	return v
 end
 
+-- Border thickness in snapped pixels, 0 without a border.
+function ResourceBar:BorderInset(px)
+	local cfg, def = self.cfg, Chonk.db.profile.barDefaults
+	local bdEdge = eff(cfg.border, def.border, "edge")
+	local bdSize = eff(cfg.border, def.border, "size")
+	if not (bdEdge and bdEdge ~= "None" and (bdSize or 0) > 0) then return 0 end
+	local inset = bdSize
+	local maxInset = math.floor(math.min(cfg.width, cfg.height) / 2) - 1
+	if inset > maxInset then inset = maxInset end
+	if inset < 1 then inset = 1 end
+	return H.Snap(inset, px)
+end
+
+-- The border ring as a backdrop on any frame; off = bare.
+function ResourceBar:StyleBorder(frame, on)
+	local cfg, def = self.cfg, Chonk.db.profile.barDefaults
+	local bdEdge = eff(cfg.border, def.border, "edge")
+	local bdSize = eff(cfg.border, def.border, "size")
+	if on and bdEdge and bdEdge ~= "None" and (bdSize or 0) > 0 then
+		local px = H.PixelBase(self.container)
+		frame:SetBackdrop({ edgeFile = LSM:Fetch("border", bdEdge) or DEFAULT_BORDER, edgeSize = H.Snap(bdSize, px) })
+		if frame.backdropInfo then frame:SetupTextureCoordinates() end   -- a frame inside an aura button runs no OnSizeChanged
+		local bc = eff(cfg.border, def.border, "color") or { 0, 0, 0, 1 }
+		frame:SetBackdropBorderColor(bc[1], bc[2], bc[3], bc[4] or 1)
+	else
+		frame:SetBackdrop(nil)
+	end
+end
+
+-- The background texture, inset by the border; off = hidden.
+function ResourceBar:StyleBackground(tex, on)
+	if not on then tex:Hide() return end
+	local cfg, def = self.cfg, Chonk.db.profile.barDefaults
+	insetPoints(tex, self.container, self.inset or 0)
+	local bgc = eff(cfg.background, def.background, "color") or { 0, 0, 0, 0.5 }
+	local bgTex = LSM:Fetch("background", eff(cfg.background, def.background, "texture"))
+	if bgTex then
+		tex:SetTexture(bgTex)
+		tex:SetVertexColor(bgc[1], bgc[2], bgc[3], bgc[4] or 1)
+	else
+		tex:SetColorTexture(bgc[1], bgc[2], bgc[3], bgc[4] or 1)
+	end
+	tex:Show()
+end
+
 function ResourceBar:ApplySettings(cfg)
 	self.cfg = cfg
+	if self.isAuraBar and self:AuraSettingsDeferred() then return end
 	local c = self.container
 	c:SetScale(cfg.position and cfg.position.scale or 1.0)   -- scale first, the pixel base depends on it
 	local px = H.PixelBase(c)
@@ -101,32 +148,12 @@ function ResourceBar:ApplySettings(cfg)
 	c:SetFrameStrata(eff(cfg, def, "strata") or "MEDIUM")
 
 	-- Border on the container; bar/bg/pips are inset by its thickness so the ring shows.
-	local bdEdge = eff(cfg.border, def.border, "edge")
-	local bdSize = eff(cfg.border, def.border, "size")
-	local inset = 0
-	if bdEdge and bdEdge ~= "None" and (bdSize or 0) > 0 then
-		inset = bdSize
-		local maxInset = math.floor(math.min(cfg.width, cfg.height) / 2) - 1
-		if inset > maxInset then inset = maxInset end
-		if inset < 1 then inset = 1 end
-		inset = H.Snap(inset, px)
-		c:SetBackdrop({ edgeFile = LSM:Fetch("border", bdEdge) or DEFAULT_BORDER, edgeSize = H.Snap(bdSize, px) })
-		local bc = eff(cfg.border, def.border, "color") or { 0, 0, 0, 1 }
-		c:SetBackdropBorderColor(bc[1], bc[2], bc[3], bc[4] or 1)
-	else
-		c:SetBackdrop(nil)
-	end
+	-- An aura bar that follows its aura wears both inside the aura button instead (aurabar.lua), the container stays bare.
+	local inset = self:BorderInset(px)
 	self.inset = inset
-
-	local bgc = eff(cfg.background, def.background, "color") or { 0, 0, 0, 0.5 }
-	insetPoints(self.bg, c, inset)
-	local bgTex = LSM:Fetch("background", eff(cfg.background, def.background, "texture"))
-	if bgTex then
-		self.bg:SetTexture(bgTex)
-		self.bg:SetVertexColor(bgc[1], bgc[2], bgc[3], bgc[4] or 1)
-	else
-		self.bg:SetColorTexture(bgc[1], bgc[2], bgc[3], bgc[4] or 1)
-	end
+	local follow = self:FollowsAura()
+	self:StyleBorder(c, not follow)
+	self:StyleBackground(self.bg, not follow)
 
 	self:LayoutTexts()
 	self:LayoutMarkers()
@@ -157,7 +184,8 @@ function ResourceBar:ApplySettings(cfg)
 
 	if self.segmented then
 		self.pipCount = 0   -- force a pip re-layout
-		self:LayoutPips(self.desc.maxNodes)
+		self:LayoutPips(self.isAuraBar and self:AuraPipCount() or self.desc.maxNodes)
+		if self.isAuraBar then self:LayoutAuraBar() end
 		return
 	end
 
@@ -179,6 +207,9 @@ function ResourceBar:ApplySettings(cfg)
 	overlay:SetPoint("TOPLEFT", self.bar:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
 	overlay:SetStatusBarTexture(LSM:Fetch("statusbar", cfg.texture) or DEFAULT_TEXTURE)
 	overlay:SetStatusBarColor(resolveCastColor(self))
+
+	self:LayoutHealPrediction()
+	if self.isAuraBar then self:LayoutAuraBar() end
 end
 
 -- Anchor point -> (x, y) fractions: 0 = left/bottom, 1 = right/top.
@@ -276,6 +307,10 @@ local function applyFontStyle(self, index, fs, f, def)
 	fs:SetTextColor(fc[1], fc[2], fc[3], fc[4] or 1)
 end
 
+function ResourceBar:ApplyFontStyle(key, fs, f, def)
+	applyFontStyle(self, key, fs, f, def)
+end
+
 function ResourceBar:LayoutTexts()
 	local texts = self.cfg.texts
 	local n = texts and #texts or 0
@@ -301,6 +336,33 @@ function ResourceBar:LayoutTexts()
 	end
 end
 
+-- Pip rectangle for a count: size inside the border, gap, inset, and whether the row runs right-to-left.
+function ResourceBar:PipGeometry(count)
+	local cfg = self.cfg
+	local inset = self.inset or 0
+	local gap = (cfg.segment and cfg.segment.gap) or 0
+	local pipW = (cfg.width - inset * 2 - gap * (count - 1)) / count
+	if pipW < 1 then pipW = 1 end
+	local pipH = cfg.height - inset * 2
+	if pipH < 1 then pipH = 1 end
+	return pipW, pipH, gap, inset, (cfg.fillDirection == "left")
+end
+
+-- Unfilled-pip colour: the bar colour at offAlpha, or an explicit colour.
+function ResourceBar:PipOffColor()
+	local seg = self.cfg.segment
+	if seg and seg.offMode == "color" then
+		local off = seg.offColor or { 1, 1, 1, 1 }
+		return off[1], off[2], off[3], off[4] or 1
+	end
+	local r, g, b = resolveOnColor(self)
+	return r, g, b, (seg and seg.offAlpha) or 0.25
+end
+
+function ResourceBar:FillColor()
+	return resolveOnColor(self)
+end
+
 -- One StatusBar per pip with range [i-1, i]: fed the count, pip i fills exactly when count >= i — no addon comparison.
 -- No-ops once pipCount matches.
 function ResourceBar:LayoutPips(count)
@@ -309,27 +371,10 @@ function ResourceBar:LayoutPips(count)
 	self.pipCount = count
 
 	local cfg = self.cfg
-	local inset = self.inset or 0
-	local gap = (cfg.segment and cfg.segment.gap) or 0
-	local reverse = (cfg.fillDirection == "left")
 	local tex = LSM:Fetch("statusbar", cfg.texture) or DEFAULT_TEXTURE
-
-	local avail = cfg.width - inset * 2
-	local pipW = (avail - gap * (count - 1)) / count
-	if pipW < 1 then pipW = 1 end
-	local pipH = cfg.height - inset * 2
-	if pipH < 1 then pipH = 1 end
-
+	local pipW, pipH, gap, inset, reverse = self:PipGeometry(count)
 	local onR, onG, onB, onA = resolveOnColor(self)
-	-- Unfilled-pip colour: the bar colour at offAlpha, or an explicit colour.
-	local seg = cfg.segment
-	local dimR, dimG, dimB, dimA
-	if seg and seg.offMode == "color" then
-		local off = seg.offColor or { 1, 1, 1, 1 }
-		dimR, dimG, dimB, dimA = off[1], off[2], off[3], off[4] or 1
-	else
-		dimR, dimG, dimB, dimA = onR, onG, onB, (seg and seg.offAlpha) or 0.25
-	end
+	local dimR, dimG, dimB, dimA = self:PipOffColor()
 
 	for i = 1, count do
 		local pip = self.pips[i]
@@ -446,7 +491,12 @@ function ResourceBar:LayoutMarkers()
 		self.markerHosts = hosts
 	end
 	if not hosts then return end
+	self:LayoutMarkerHosts(hosts, self.container)
+end
 
+-- Ticks for the current render list, created on `parent`: the container, or a frame inside an aura button.
+function ResourceBar:LayoutMarkerHosts(hosts, parent)
+	local entries = self._markerEntries or {}
 	local c = self.container
 	local inset = self.inset or 0
 	local dir = self.cfg.fillDirection or "right"
@@ -462,7 +512,7 @@ function ResourceBar:LayoutMarkers()
 		if not host then
 			-- Clip parent: an over-max value clamps the fill to the bar edge.
 			-- Shrinking the clip by half a tick on that edge makes the clamped tick vanish — no secret comparison.
-			local clip = CreateFrame("Frame", nil, c)
+			local clip = CreateFrame("Frame", nil, parent)
 			clip:SetClipsChildren(true)
 			host = CreateFrame("StatusBar", nil, clip)
 			host.clipFrame = clip
@@ -477,7 +527,8 @@ function ResourceBar:LayoutMarkers()
 		local tickW = H.Snap(m.width or 2, px)
 		local shrink = math.ceil(tickW / 2)
 		local clip = host.clipFrame
-		clip:SetFrameLevel(self.bar:GetFrameLevel() + 2)   -- the clipped subtree renders at ITS level
+		-- The clipped subtree renders at ITS level: above the heal prediction segments, or above the aura tier overlays.
+		clip:SetFrameLevel(self.bar:GetFrameLevel() + (self.isAuraBar and 15 or 5))
 		clip:ClearAllPoints()
 		if vertical then
 			clip:SetPoint("TOPLEFT", c, "TOPLEFT",
@@ -514,14 +565,15 @@ function ResourceBar:LayoutMarkers()
 	end
 end
 
-function ResourceBar:UpdateMarkers()
-	local hosts, entries = self.markerHosts, self._markerEntries
-	if not hosts or not entries or H.IsNil(self._max) then return end
+-- Feed a marker host set: static ticks only need the max, cost ticks follow the live spell cost.
+function ResourceBar:ApplyMarkerValues(hosts, max)
+	local entries = self._markerEntries
+	if not hosts or not entries then return end
 	for i = 1, #entries do
 		local e = entries[i]
 		local host = hosts[i]
 		if host then
-			host:SetMinMaxValues(0, self._max)
+			host:SetMinMaxValues(0, max)
 			if e.k then
 				-- Live cost, with a memory: free-spell procs report no cost, keep the last real one.
 				-- Only a spell that never had a cost (unknown, wrong resource) stays hidden.
@@ -540,12 +592,19 @@ function ResourceBar:UpdateMarkers()
 	end
 end
 
+function ResourceBar:UpdateMarkers()
+	if H.IsNil(self._max) then return end
+	self:ApplyMarkerValues(self.markerHosts, self._max)
+end
+
 -- No per-frame gate, a proc landing the same frame as a handled event still has to repaint.
 function ResourceBar:Update()
 	if not self.cfg or not self.cfg.enabled then return end
 	if not UnitExists("player") then return end
 
-	if self.segmented then
+	if self.isAuraBar then
+		self:UpdateAuraBar()
+	elseif self.segmented then
 		self:UpdateSegmented()
 	else
 		self:UpdateContinuous()
@@ -554,32 +613,42 @@ function ResourceBar:Update()
 	self:UpdateMarkers()
 end
 
--- string.format on secrets is whitelisted and SetText takes secrets (Text aspect).
-function ResourceBar:RefreshTexts(cur, max)
-	local texts = self.cfg.texts
-	local n = texts and #texts or 0
-	if n == 0 then return end
-
+-- One field's string for the given values. string.format on secrets is whitelisted and SetText takes secrets (Text aspect).
+function ResourceBar:FormatText(index, cur, max)
 	local ctx = self._textCtx
 	if not ctx then ctx = {}; self._textCtx = ctx end
 	ctx.bar, ctx.cur, ctx.max = self, cur, max
 	local vals = self._textVals
 	if not vals then vals = {}; self._textVals = vals end
 
+	local c = Chonk.Text:Compile(self.cfg.texts[index].text)
+	local keys = c.keys
+	for j = 1, #keys do
+		local fn = Chonk.TextTags[keys[j]]
+		local ok, s = pcall(fn, ctx)
+		if not ok then s = "" end   -- only test ok: `s or ""` would boolean-test a secret
+		vals[j] = s
+	end
+	local ok, out = pcall(string.format, c.format, unpack(vals, 1, #keys))
+	if not ok then out = "" end
+	return out
+end
+
+function ResourceBar:RefreshTexts(cur, max)
+	local texts = self.cfg.texts
+	local n = texts and #texts or 0
+	if n == 0 then return end
+
+	-- Live aura bar: the Blizzard-formatted fields, and every field once the bar follows its aura, sit inside the buttons.
+	local live = self._auraLive
+	local driven = live and self._drivenText
+	local allInside = live and self._auraInside
 	for i = 1, n do
 		local fs = self.fontStrings[i]
-		if fs then
-			local c = Chonk.Text:Compile(texts[i].text)
-			local keys = c.keys
-			for j = 1, #keys do
-				local fn = Chonk.TextTags[keys[j]]
-				local ok, s = pcall(fn, ctx)
-				if not ok then s = "" end   -- only test ok: `s or ""` would boolean-test a secret
-				vals[j] = s
-			end
-			local ok, out = pcall(string.format, c.format, unpack(vals, 1, #keys))
-			if not ok then out = "" end
-			fs:SetText(out)
+		if fs and (allInside or (driven and driven[i])) then
+			fs:SetText("")
+		elseif fs then
+			fs:SetText(self:FormatText(i, cur, max))
 		end
 	end
 end
@@ -617,6 +686,7 @@ function ResourceBar:UpdateContinuous()
 		end
 	end
 
+	if source == "health" then self:UpdateHealPrediction() end
 	self:RefreshTexts(cur, max)
 end
 
@@ -785,6 +855,7 @@ function ResourceBar:UpdateCastPips(gain)
 end
 
 function ResourceBar:Destroy()
+	if self.isAuraBar then self:ParkAuraBar() end
 	if self.pips then
 		for i = 1, #self.pips do
 			local pip = self.pips[i]

@@ -11,7 +11,7 @@ Engine.driver = driver
 local UNIT_EVENTS = {
 	"UNIT_POWER_FREQUENT", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER",
 	"UNIT_DISPLAYPOWER", "UNIT_HEALTH", "UNIT_MAXHEALTH",
-	"UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_AURA",
+	"UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_PREDICTION", "UNIT_AURA",
 	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
 	"UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
 	"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED",
@@ -34,6 +34,7 @@ end
 function Engine:OnRefresh()
 	Chonk.BarFactory:Refresh()
 	if Chonk.Visibility then Chonk.Visibility:MarkDirty() end
+	self:UpdatePredictionTicker()
 end
 
 function Engine:Rebuild()
@@ -41,6 +42,20 @@ function Engine:Rebuild()
 	if Chonk.Visibility then Chonk.Visibility:MarkDirty() end
 	self:RegisterEvents()
 	self:UpdateStaggerTicker()
+	self:UpdatePredictionTicker()
+end
+
+-- Prediction can go stale without an event (a HoT running out), so poke the health bar while segments are on.
+function Engine:UpdatePredictionTicker()
+	if self.predictionTicker then
+		self.predictionTicker:Cancel()
+		self.predictionTicker = nil
+	end
+	if Chonk.BarFactory.hasHealPrediction then
+		self.predictionTicker = C_Timer.NewTicker(0.5, function()
+			Chonk.BarFactory:UpdateHealthBars()
+		end)
+	end
 end
 
 -- Stagger decays with no event, so poll while a stagger bar exists.

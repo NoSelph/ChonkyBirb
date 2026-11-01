@@ -62,6 +62,34 @@ L["Bar Color + Opacity"] = true
 L["Custom Color"] = true
 L["Opacity"] = true
 
+-- Heal prediction (health bar)
+L["Heal Prediction"] = true
+L["Heal Absorbs"] = true
+L["Incoming Heals"] = true
+L["Damage Absorbs"] = true
+L["Segments chain after the current health in this order: heal absorbs, incoming heals, damage absorbs."] = true
+L["Anchor Mode"] = true
+L["Health Bar"] = true
+L["Health Bar + Overflow"] = true
+L["Health Fill (Reverse)"] = true
+L["Frame Edge"] = true
+L["Grows outward from the current health, up to the outside bar limit."] = true
+L["Grows outward from the current health; what doesn't fit folds back over the health as a reverse overlay."] = true
+L["Reverse fill laid over the current health, growing inward from the health edge."] = true
+L["Grows inward from the chosen edge of the bar."] = true
+L["Bar Anchor"] = true
+L["Outside Bar Limit"] = true
+L["How far past the end of the bar the segment may extend. 100% keeps it inside."] = true
+L["Bar Thickness"] = true
+L["Thickness across the fill direction, relative to the bar. 100% matches the bar."] = true
+L["Bar Alignment"] = true
+L["Placement of a thinner segment across the bar."] = true
+L["Top"] = true
+L["Bottom"] = true
+L["Left"] = true
+L["Right"] = true
+L["Center"] = true
+
 -- Value markers
 L["Markers"] = true
 L["Marker"] = true
@@ -186,6 +214,11 @@ L["Current astral power."] = true
 L["Current fury."] = true
 L["Current mana."] = true
 
+-- Text tags: heal prediction (health bar)
+L["Incoming heals on you (short form)."] = true
+L["Damage absorb shields on you (short form)."] = true
+L["Heal absorbs on you (short form)."] = true
+
 -- Visibility
 L["Visibility"] = true
 L["Show"] = true
@@ -194,6 +227,9 @@ L["Automatic"] = true
 L["Never"] = true
 L["Custom"] = true
 L["Automatic shows the bar only while its resource is relevant (forms, spec)."] = true
+L["Automatic shows the bar only while the aura is up."] = true
+L["Hide without the aura"] = true
+L["Even when a condition is true, the bar stays hidden while the aura is down."] = true
 L["The bar shows when any checked condition is true."] = true
 L["Auto-hide all bars while"] = true
 L["In Vehicle"] = true
@@ -236,3 +272,35 @@ L["Flight Form"] = true
 L["Swift Flight Form"] = true
 L["Travel Form (Any)"] = true
 L["Humanoid Form"] = true
+
+-- Aura bars
+L["Aura Bars"] = true
+L["Create an aura bar"] = true
+L["Aura bars track an aura on you like a resource bar. Useful for auras whose stack count you want to keep an eye on."] = true
+L["Spell ID, name, or a shift-clicked spell link."] = true
+L["Unknown spell."] = true
+L["Created: %s"] = true
+L["Remove this bar"] = true
+L["Remove this aura bar and its settings."] = true
+L["Aura"] = true
+L["Display"] = true
+L["Continuous Bar"] = true
+L["Segments"] = true
+L["Max Stacks"] = true
+L["Aura's max stacks"] = true
+L["Manual"] = true
+L["Bar name"] = true
+L["Aura ID / name"] = true
+L["Leave empty to use the aura's name."] = true
+L["Stacks per Segment"] = true
+L["Segment Fill"] = true
+L["Whole segment at threshold"] = true
+L["Progressive"] = true
+L["A segment lights up as a whole once its stack count is reached, or fills gradually across its stacks. With one stack per segment both look the same."] = true
+L["Aura bar changes apply once combat ends."] = true
+L["Color by stacks"] = true
+L["Add Tier"] = true
+L["Tier"] = true
+L["From Stacks"] = true
+L["Once this many stacks are reached, the whole bar takes the tier color."] = true
+L["Arcane Salvo"] = true

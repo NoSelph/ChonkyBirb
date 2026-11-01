@@ -8,11 +8,12 @@ local BarFactory = Chonk:RegisterModule({}, "barfactory", "Bar Factory")
 Chonk.BarFactory = BarFactory
 BarFactory.bars = {}
 
-local RENDERABLE = { power = true, health = true, stagger = true, aura = true, soulfragments = true, runes = true, essence = true }
+local RENDERABLE = { power = true, health = true, stagger = true, aura = true, soulfragments = true, runes = true, essence = true, aurabar = true }
 
 -- One-time seeds for a fresh bar entry (visibility, position, colour, first text field); after that the user's DB wins.
 -- Runs BEFORE ApplySettings so it sees the seeded values.
 local function seedBar(desc, cfg, renderIndex)
+	local fresh = not cfg.position._seeded   -- brand-new bar: the only time one-shot seeds may run
 	local dv = desc.defaultVisibility
 	local vis = cfg.visibility
 	if dv and not vis._seeded then
@@ -27,7 +28,7 @@ local function seedBar(desc, cfg, renderIndex)
 
 	-- Segmented bars default flatter than continuous ones; the wildcard default can't vary by kind.
 	-- Height is seeded ONLY on a brand-new bar (position not seeded yet): never touch an existing one.
-	if desc.kind == "segmented" and not cfg.position._seeded then
+	if desc.kind == "segmented" and fresh then
 		cfg.height = desc.defaultHeight or 12
 		cfg.strata = "MEDIUM"
 	end
@@ -54,7 +55,8 @@ local function seedBar(desc, cfg, renderIndex)
 		cfg.castColor = { dc[1], dc[2], dc[3], 0.35 }
 	end
 
-	if #cfg.texts == 0 then
+	-- An emptied list is a user choice, so only a fresh bar gets the default text.
+	if fresh and #cfg.texts == 0 then
 		cfg.texts[1] = Chonk.Text:DefaultElement(desc.defaultText)
 	end
 end
@@ -65,6 +67,7 @@ function BarFactory:Rebuild()
 	end
 	wipe(self.bars)
 	self.hasStagger = false
+	self.hasHealPrediction = false
 
 	local profile = Chonk.db and Chonk.db.profile
 	if not profile or not profile.enabled then return end
@@ -84,6 +87,7 @@ function BarFactory:Rebuild()
 			bar:ApplySettings(cfg)
 			bar:Position()
 			if desc.source == "stagger" then self.hasStagger = true end
+			if bar.predActive and #bar.predActive > 0 then self.hasHealPrediction = true end
 		end
 	end
 
@@ -96,10 +100,12 @@ end
 function BarFactory:Refresh()
 	local profile = Chonk.db and Chonk.db.profile
 	if not profile then return end
+	self.hasHealPrediction = false
 	for i = 1, #self.bars do
 		local bar = self.bars[i]
 		bar:ApplySettings(profile.bars[bar.id])
 		bar:Position()
+		if bar.predActive and #bar.predActive > 0 then self.hasHealPrediction = true end
 	end
 	self:UpdateAll()
 end
@@ -107,5 +113,12 @@ end
 function BarFactory:UpdateAll()
 	for i = 1, #self.bars do
 		self.bars[i]:Update()
+	end
+end
+
+function BarFactory:UpdateHealthBars()
+	for i = 1, #self.bars do
+		local bar = self.bars[i]
+		if bar.desc.source == "health" then bar:Update() end
 	end
 end

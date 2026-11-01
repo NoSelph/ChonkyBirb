@@ -39,6 +39,7 @@ local defaults = {
 		linkGroup = { x = 0, y = 0 },   -- group-move slider handle (delta applied to every bar)
 		hidePRD = false,   -- hide Blizzard's Personal Resource Display (nameplateShowSelf CVar)
 		autoHide = { mounted = false, vehicle = false, petBattle = false },   -- hides ALL bars
+		auraBars = {},   -- player-made aura stack bars: [id] = { spellID, label, class, spec }
 		-- Global appearance defaults; per-bar/per-text fields stay nil until overridden (see eff()).
 		barDefaults = {
 			strata = "LOW",   -- pip bars are seeded to MEDIUM so they can sit on top (see seedBar)
@@ -61,10 +62,18 @@ local defaults = {
 				castPredict = false,
 				castColorMode = "bar",   -- "bar" = live bar color + castAlpha | "custom" = castColor
 				castAlpha = 0.35,
+				-- Health bar only. Modes: healthBar | healthBarOverflow | overlay | frame.
+				healPrediction = {
+					healAbsorb = { enabled = true, color = { 0.50, 0.35, 0.65, 0.90 }, anchorMode = "healthBar", frameEdge = "END", cap = 1.0, barSize = 1.0, barAlign = "CENTER" },
+					incHeal    = { enabled = true, color = { 0.25, 0.55, 0.50, 0.90 }, anchorMode = "healthBar", frameEdge = "END", cap = 1.0, barSize = 1.0, barAlign = "CENTER" },
+					dmgAbsorb  = { enabled = true, color = { 0.75, 0.65, 0.30, 0.90 }, anchorMode = "healthBar", frameEdge = "END", cap = 1.0, barSize = 1.0, barAlign = "CENTER" },
+				},
+				-- Aura bars only. mode: bar | pips; maxOverride 0 = the spell's own maximum; tiers = { { from, color } }.
+				aura = { mode = "bar", maxOverride = 0, stacksPerPip = 1, pipFill = "discrete", tiers = {} },
 				texts = {},     -- text fields; texts[1] seeded per bar
 				markers = {},   -- value markers: { value, width, height (nil = bar height), color }
 				fillDirection = "right",
-				visibility = { mode = "always", conditions = {} },
+				visibility = { mode = "always", conditions = {}, hideWithoutAura = false },   -- hideWithoutAura: aura bars, Custom mode
 				position = { point = "CENTER", x = 0, y = 0, scale = 1.0 },   -- own anchor, bars never grouped
 			},
 		},

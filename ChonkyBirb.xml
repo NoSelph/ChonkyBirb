@@ -26,6 +26,8 @@
 	<Script file="modules\demonhunter.lua"/>
 	<Script file="modules\evoker.lua"/>
 	<Script file="modules\resourcebar.lua"/>
+	<Script file="modules\healprediction.lua"/>
+	<Script file="modules\aurabar.lua"/>
 	<Script file="modules\barfactory.lua"/>
 	<Script file="modules\engine.lua"/>
 	<Script file="modules\blizzhide.lua"/>

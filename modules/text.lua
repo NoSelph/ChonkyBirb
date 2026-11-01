@@ -68,6 +68,18 @@ for token, pt in pairs(RESOURCE_POWER) do
 	Tags[token] = function() return abbrev(H.UnitPower("player", pt, false)) end
 end
 
+-- Heal prediction tags read the health bar's calculator, filled right before the texts refresh.
+local function predictionTag(getter)
+	return function(ctx)
+		local calc = ctx.bar.healCalc
+		if not calc then return "" end
+		return abbrev(calc[getter](calc))
+	end
+end
+Tags.incheal    = predictionTag("GetTotalIncomingHeals")
+Tags.absorb     = predictionTag("GetTotalDamageAbsorbs")
+Tags.healabsorb = predictionTag("GetTotalHealAbsorbs")
+
 -- Compiler: "[cur] / [max]" -> { format = "%s / %s", keys }, cached; unknown [tags] stay literal.
 local Text = {}
 Chonk.Text = Text

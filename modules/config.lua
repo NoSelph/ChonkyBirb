@@ -152,12 +152,15 @@ local CONDITION_DEFS = {
 }
 
 -- Custom mode = OR of the checked conditions; section headers share their first toggle's hidden gate.
-local function buildVisibilityGroup(barId, p)
+local function buildVisibilityGroup(desc, p)
+	local barId = desc.id
+	local isAura = desc.source == "aurabar"
 	local function notCustom() return Chonk.db.profile.bars[barId].visibility.mode ~= "custom" end
 	local args = {
 		mode = {
 			order = 1, type = "select", name = L["Show"],
-			desc = L["Automatic shows the bar only while its resource is relevant (forms, spec)."],
+			desc = isAura and L["Automatic shows the bar only while the aura is up."]
+				or L["Automatic shows the bar only while its resource is relevant (forms, spec)."],
 			values = { always = L["Always"], auto = L["Automatic"], never = L["Never"], custom = L["Custom"] },
 			sorting = { "always", "auto", "custom", "never" },
 			arg = p .. "visibility.mode", get = get, set = setNotify,
@@ -167,6 +170,13 @@ local function buildVisibilityGroup(barId, p)
 			name = L["The bar shows when any checked condition is true."],
 		},
 	}
+	if isAura then
+		args.hideWithoutAura = {
+			order = 3, type = "toggle", width = "full", name = L["Hide without the aura"],
+			desc = L["Even when a condition is true, the bar stays hidden while the aura is down."],
+			hidden = notCustom, arg = p .. "visibility.hideWithoutAura", get = get, set = set,
+		}
+	end
 	local carg = p .. "visibility.conditions.$key"
 	for i, def in ipairs(CONDITION_DEFS) do
 		local gate = function() return notCustom() or (def.class ~= nil and H.PlayerClassID() ~= def.class) end
@@ -208,8 +218,8 @@ local TEXT_TAGS = {
 	{ token = "[cur]",        name = "Current Value",      desc = "Current value of this bar's resource (short form)." },
 	{ token = "[max]",        name = "Max Value",          desc = "Maximum value of this bar's resource (short form)." },
 	{ token = "[curmax]",     name = "Current / Max",      desc = "Current and maximum, shown as cur/max (short form)." },
-	{ token = "[percent]",    name = "Percent",            desc = "Current value as a percentage (0-100%)." },
-	{ token = "[deficit]",    name = "Deficit",            desc = "Missing amount (max minus current)." },
+	{ token = "[percent]",    name = "Percent",            desc = "Current value as a percentage (0-100%).", noAura = true },
+	{ token = "[deficit]",    name = "Deficit",            desc = "Missing amount (max minus current).", noAura = true },
 	{ token = "[curfull]",    name = "Current (full)",     desc = "Current value, full number (not abbreviated)." },
 	{ token = "[maxfull]",    name = "Max (full)",         desc = "Maximum value, full number (not abbreviated)." },
 	{ token = "[curmaxfull]", name = "Current / Max (full)", desc = "Current and maximum as cur/max, full numbers." },
@@ -228,10 +238,16 @@ local TEXT_TAGS = {
 	{ token = "[astralpower]",   name = "Astral Power",   desc = "Current astral power.",             classes = { 11 } },
 	{ token = "[fury]",          name = "Fury",           desc = "Current fury.",                     classes = { 12 } },
 	{ token = "[mana]",          name = "Mana",           desc = "Current mana.",                     classes = { 2, 5, 7, 8, 9, 10, 11, 13 } },
+	-- Heal prediction, health bar only.
+	{ token = "[incheal]",    name = "Incoming Heals", desc = "Incoming heals on you (short form).",         health = true },
+	{ token = "[absorb]",     name = "Damage Absorbs", desc = "Damage absorb shields on you (short form).", health = true },
+	{ token = "[healabsorb]", name = "Heal Absorbs",   desc = "Heal absorbs on you (short form).",          health = true },
 }
 for _, tag in ipairs(TEXT_TAGS) do tag.pat = "%s*" .. escapePattern(tag.token) end
 
-local function tagAllowed(tag)
+local function tagAllowed(tag, barId)
+	if tag.health and barId ~= "health" then return false end
+	if tag.noAura and Chonk:IsAuraBar(barId) then return false end
 	if not tag.classes then return true end
 	local cid = H.PlayerClassID()
 	for i = 1, #tag.classes do
@@ -245,7 +261,7 @@ local function buildTagToggles(barId, index)
 	for ti, tag in ipairs(TEXT_TAGS) do
 		args["tag" .. ti] = {
 			order = ti, type = "toggle", name = L[tag.name], desc = L[tag.desc],
-			hidden = tag.classes and function() return not tagAllowed(tag) end or nil,
+			hidden = (tag.classes or tag.health or tag.noAura) and function() return not tagAllowed(tag, barId) end or nil,
 			get = function()
 				local e = Chonk.db.profile.bars[barId].texts[index]
 				return e ~= nil and e.text ~= nil and e.text:find(tag.token, 1, true) ~= nil
@@ -749,6 +765,94 @@ local function buildCastPredictionGroup(desc, id, p)
 	}
 end
 
+------------------------------------------------------------
+-- Heal prediction (health bar)
+------------------------------------------------------------
+
+local PRED_LAYERS = {
+	{ key = "healAbsorb", name = "Heal Absorbs" },
+	{ key = "incHeal",    name = "Incoming Heals" },
+	{ key = "dmgAbsorb",  name = "Damage Absorbs" },
+}
+
+local PRED_MODES = { "healthBar", "healthBarOverflow", "overlay", "frame" }
+local PRED_MODE_NAMES = {
+	healthBar = "Health Bar", healthBarOverflow = "Health Bar + Overflow",
+	overlay = "Health Fill (Reverse)", frame = "Frame Edge",
+}
+local PRED_MODE_DESCS = {
+	healthBar = "Grows outward from the current health, up to the outside bar limit.",
+	healthBarOverflow = "Grows outward from the current health; what doesn't fit folds back over the health as a reverse overlay.",
+	overlay = "Reverse fill laid over the current health, growing inward from the health edge.",
+	frame = "Grows inward from the chosen edge of the bar.",
+}
+-- Fill direction -> labels of the START / END edges along the fill axis.
+local FILL_EDGE_LABELS = {
+	right = { START = "Left", END = "Right" }, left = { START = "Right", END = "Left" },
+	up = { START = "Bottom", END = "Top" }, down = { START = "Top", END = "Bottom" },
+}
+local CROSS_LABELS = {
+	horizontal = { START = "Top", CENTER = "Center", END = "Bottom" },
+	vertical = { START = "Left", CENTER = "Center", END = "Right" },
+}
+
+local function localized(map)
+	local t = {}
+	for k, v in pairs(map) do t[k] = L[v] end
+	return t
+end
+
+local function buildHealPredictionLayer(id, p, layer, order)
+	local lp = p .. "healPrediction." .. layer.key .. "."
+	local function lcfg() return Chonk.db.profile.bars[id].healPrediction[layer.key] end
+	local function dir() return Chonk.db.profile.bars[id].fillDirection or "right" end
+	return {
+		order = order, type = "group", inline = true, name = L[layer.name],
+		args = {
+			enabled = { order = 1, type = "toggle", name = L["Enabled"], arg = lp .. "enabled", get = get, set = setNotify },
+			color = { order = 2, type = "color", name = L["Color"], hasAlpha = true, arg = lp .. "color", get = getColor, set = setColor },
+			anchorMode = { order = 3, type = "select", name = L["Anchor Mode"], width = "double",
+				desc = function() return L[PRED_MODE_DESCS[lcfg().anchorMode or "healthBar"]] end,
+				values = localized(PRED_MODE_NAMES), sorting = PRED_MODES,
+				arg = lp .. "anchorMode", get = get, set = setNotify },
+			frameEdge = { order = 4, type = "select", name = L["Bar Anchor"],
+				hidden = function() return lcfg().anchorMode ~= "frame" end,
+				values = function() return localized(FILL_EDGE_LABELS[dir()] or FILL_EDGE_LABELS.right) end,
+				sorting = { "START", "END" },
+				arg = lp .. "frameEdge", get = get, set = set },
+			cap = { order = 5, type = "range", name = L["Outside Bar Limit"],
+				desc = L["How far past the end of the bar the segment may extend. 100% keeps it inside."],
+				min = 1, max = 1.5, step = 0.05, isPercent = true,
+				hidden = function() return (lcfg().anchorMode or "healthBar") ~= "healthBar" end,
+				arg = lp .. "cap", get = get, set = set },
+			barSize = { order = 6, type = "range", name = L["Bar Thickness"],
+				desc = L["Thickness across the fill direction, relative to the bar. 100% matches the bar."],
+				min = 0.1, max = 1, step = 0.05, isPercent = true,
+				arg = lp .. "barSize", get = get, set = set },
+			barAlign = { order = 7, type = "select", name = L["Bar Alignment"],
+				desc = L["Placement of a thinner segment across the bar."],
+				hidden = function() return (lcfg().barSize or 1) >= 1 end,
+				values = function()
+					local d = dir()
+					return localized(CROSS_LABELS[(d == "up" or d == "down") and "vertical" or "horizontal"])
+				end,
+				sorting = { "START", "CENTER", "END" },
+				arg = lp .. "barAlign", get = get, set = set },
+		},
+	}
+end
+
+local function buildHealPredictionGroup(desc, id, p)
+	local args = {
+		help = { order = 1, type = "description", fontSize = "medium",
+			name = L["Segments chain after the current health in this order: heal absorbs, incoming heals, damage absorbs."] },
+	}
+	for i, layer in ipairs(PRED_LAYERS) do
+		args[layer.key] = buildHealPredictionLayer(id, p, layer, 10 + i)
+	end
+	return { order = 56, type = "group", name = L["Heal Prediction"], hidden = desc.source ~= "health", args = args }
+end
+
 local function buildBarGroup(desc, order)
 	local id = desc.id
 	local p = "bars." .. id .. "."
@@ -917,9 +1021,242 @@ local function buildBarGroup(desc, order)
 			texts = buildTextsGroup(id),
 			markers = buildMarkersGroup(id),
 			castPrediction = buildCastPredictionGroup(desc, id, p),
-			visibility = buildVisibilityGroup(id, p),
+			healPrediction = buildHealPredictionGroup(desc, id, p),
+			visibility = buildVisibilityGroup(desc, p),
 		},
 	}
+end
+
+------------------------------------------------------------
+-- Aura bars
+------------------------------------------------------------
+
+local lastAuraCreateStatus = ""
+local pendingAuraName = ""   -- typed in the create page, consumed by the next creation
+
+local function auraMaxFor(id)
+	local bars = Chonk.BarFactory and Chonk.BarFactory.bars
+	if bars then
+		for _, b in ipairs(bars) do
+			if b.id == id and b.AuraMax then return b:AuraMax() end
+		end
+	end
+	return 1
+end
+
+local function buildAuraTierElement(id, index)
+	local function tier() return Chonk.db.profile.bars[id].aura.tiers[index] end
+	return {
+		order = 10 + index, type = "group", inline = true, name = L["Tier"] .. " " .. index,
+		args = {
+			from = { order = 1, type = "range", name = L["From Stacks"],
+				desc = L["Once this many stacks are reached, the whole bar takes the tier color."],
+				min = 1, max = math.max(auraMaxFor(id), 1), step = 1,   -- plain number: the dialog doesn't evaluate range bounds
+				get = function() local t = tier(); return t and t.from or 1 end,
+				set = function(_, v)
+					local t = tier()
+					if t then t.from = v end
+					Chonk:ApplySettings()
+				end },
+			color = { order = 2, type = "color", name = L["Color"], hasAlpha = true,
+				get = function()
+					local t = tier()
+					local c = t and t.color
+					if not c then return 1, 1, 1, 1 end
+					return c[1] or 0, c[2] or 0, c[3] or 0, c[4] or 1
+				end,
+				set = function(_, r, g, b, a)
+					local t = tier()
+					if t then t.color = { r, g, b, a } end
+					Chonk:ApplySettings()
+				end },
+			remove = { order = 3, type = "execute", name = L["Remove"],
+				func = function()
+					tremove(Chonk.db.profile.bars[id].aura.tiers, index)
+					Chonk:ApplySettings()
+					AceConfigRegistry:NotifyChange("ChonkyBirb")
+				end },
+		},
+	}
+end
+
+-- Same slot and shape as the "Color by percent" sub-menu of the regular bars.
+local function buildAuraTiersGroup(id)
+	local group = {
+		order = 53, type = "group", name = L["Color by stacks"],
+		args = {
+			add = { order = 1, type = "execute", name = L["Add Tier"],
+				func = function()
+					local a = Chonk.db.profile.bars[id].aura
+					tinsert(a.tiers, { from = math.max(math.floor(auraMaxFor(id) / 2), 1), color = { 1, 0.8, 0.2, 1 } })
+					Chonk:ApplySettings()
+					AceConfigRegistry:NotifyChange("ChonkyBirb")
+				end },
+		},
+	}
+	local tiers = Chonk.db.profile.bars[id].aura.tiers
+	for i = 1, #tiers do
+		group.args["tier" .. i] = buildAuraTierElement(id, i)
+	end
+	return group
+end
+
+-- Aura bars reuse the whole bar group, plus their own display block and a remove button on player-made ones.
+local function buildAuraBarGroup(desc, order)
+	local group = buildBarGroup(desc, order)
+	local id = desc.id
+	local p = "bars." .. id .. "."
+	local nth = id:match("^aura%d+_(%d+)$")   -- extra bars on one aura: numbered in the tree only, [name] stays clean
+	if nth and not desc.named then group.name = (desc.label or id) .. " " .. nth end
+	local function notPips() return Chonk.db.profile.bars[id].aura.mode ~= "pips" end
+	local _, name, icon = H.ResolveSpell(desc.auraSpellID)
+	local args = group.args
+
+	args.auraHeader = { order = 3, type = "header", name = L["Aura"] }
+	args.auraInfo = {
+		order = 3.1, type = "description", fontSize = "medium", width = "full",
+		name = string.format("%s (%d)", name or "?", desc.auraSpellID), image = icon, imageWidth = 16, imageHeight = 16,
+	}
+	if desc.custom then
+		args.auraName = {
+			order = 3.15, type = "input", width = "full", name = L["Bar name"],
+			desc = L["Leave empty to use the aura's name."],
+			get = function() local e = Chonk.db.profile.auraBars[id]; return (e and e.name) or "" end,
+			set = function(_, v)
+				local e = Chonk.db.profile.auraBars[id]
+				if not e then return end
+				v = strtrim(v or "")
+				e.name = (v ~= "") and v or nil
+				Chonk:Rebuild()   -- the label lives in the descriptor
+				AceConfigRegistry:NotifyChange("ChonkyBirb")
+			end,
+		}
+	end
+	args.auraMode = {
+		order = 3.2, type = "select", name = L["Display"],
+		values = { bar = L["Continuous Bar"], pips = L["Segments"] }, sorting = { "bar", "pips" },
+		get = function() return Chonk.db.profile.bars[id].aura.mode end,
+		set = function(_, v)
+			Chonk.db.profile.bars[id].aura.mode = v
+			Chonk:Rebuild()   -- the bar kind changes, that's a full rebuild
+			AceConfigRegistry:NotifyChange("ChonkyBirb")
+		end,
+	}
+	-- maxOverride 0 = the aura's own maximum; picking Manual seeds it with the current maximum so the slider starts there.
+	local function autoMax() return Chonk.db.profile.bars[id].aura.maxOverride == 0 end
+	args.auraMaxMode = {
+		order = 3.3, type = "select", name = L["Max Stacks"],
+		values = { auto = L["Aura's max stacks"], manual = L["Manual"] }, sorting = { "auto", "manual" },
+		get = function() return autoMax() and "auto" or "manual" end,
+		set = function(_, v)
+			local a = Chonk.db.profile.bars[id].aura
+			if v == "manual" then
+				if a.maxOverride == 0 then a.maxOverride = math.max(auraMaxFor(id), 1) end
+			else
+				a.maxOverride = 0
+			end
+			Chonk:ApplySettings()
+			AceConfigRegistry:NotifyChange("ChonkyBirb")
+		end,
+	}
+	args.auraMax = {
+		order = 3.31, type = "range", name = L["Value"],
+		min = 1, max = 100, step = 1, hidden = autoMax, arg = p .. "aura.maxOverride", get = get, set = set,
+	}
+	args.auraStacksPerPip = {
+		order = 3.4, type = "range", name = L["Stacks per Segment"],
+		min = 1, max = 20, step = 1, hidden = notPips, arg = p .. "aura.stacksPerPip", get = get, set = set,
+	}
+	args.auraPipFill = {
+		order = 3.5, type = "select", name = L["Segment Fill"],
+		desc = L["A segment lights up as a whole once its stack count is reached, or fills gradually across its stacks. With one stack per segment both look the same."],
+		values = { discrete = L["Whole segment at threshold"], progressive = L["Progressive"] },
+		sorting = { "discrete", "progressive" }, hidden = notPips,
+		arg = p .. "aura.pipFill", get = get, set = set,
+	}
+	args.colorTiers = buildAuraTiersGroup(id)
+	if desc.custom then
+		args.removeBar = {
+			order = 90, type = "execute", name = L["Remove this bar"],
+			desc = L["Remove this aura bar and its settings."], confirm = true,
+			func = function()
+				Chonk.db.profile.auraBars[id] = nil
+				Chonk.db.profile.bars[id] = nil
+				Chonk:Rebuild()
+				AceConfigDialog:SelectGroup("ChonkyBirb", "auraBars", "create")
+				AceConfigRegistry:NotifyChange("ChonkyBirb")
+			end,
+		}
+	end
+	return group
+end
+
+-- Spell ID, name or link -> a new aura bar for the current spec, then the window jumps to it.
+local function createAuraBar(input, customName)
+	if input == "" then return end
+	local displayId = input:match("^.+%((%d+)%)%s*$")
+	local id = (displayId and tonumber(displayId)) or tonumber(input) or H.ResolveSpell(input)
+	local name
+	if id then
+		local _, resolved = H.ResolveSpell(id)
+		name = resolved
+	end
+	if not (id and name) then
+		lastAuraCreateStatus = "|cffff7f7f" .. L["Unknown spell."] .. "|r"
+		return
+	end
+
+	-- Several bars may track the same aura (say one continuous, one segmented): keys get a free suffix.
+	local auraBars = Chonk.db.profile.auraBars
+	local key = "aura" .. id
+	local n = 1
+	while auraBars[key] do
+		n = n + 1
+		key = "aura" .. id .. "_" .. n
+	end
+	auraBars[key] = { spellID = id, label = name, class = H.PlayerClassID(), spec = H.PlayerSpecIndex(), name = customName }
+	pendingAuraName = ""
+	lastAuraCreateStatus = "|cff7fff7f" .. string.format(L["Created: %s"], customName or name) .. "|r"
+	Chonk:Rebuild()
+	AceConfigRegistry:NotifyChange("ChonkyBirb")
+	AceConfigDialog:SelectGroup("ChonkyBirb", "auraBars", key)
+end
+
+local function buildAuraBarsArgs()
+	local args = {
+		create = {
+			order = 0, type = "group", name = L["Create an aura bar"],
+			args = {
+				help = {
+					order = 1, type = "description", fontSize = "medium",
+					name = L["Aura bars track an aura on you like a resource bar. Useful for auras whose stack count you want to keep an eye on."],
+				},
+				name = {
+					order = 2, type = "input", width = "full", name = L["Bar name"],
+					desc = L["Leave empty to use the aura's name."],
+					get = function() return pendingAuraName end,
+					set = function(_, v) pendingAuraName = strtrim(v or "") end,
+				},
+				spell = {
+					order = 3, type = "input", width = "full", name = L["Aura ID / name"],
+					desc = L["Spell ID, name, or a shift-clicked spell link."],
+					get = function() return "" end,
+					set = function(_, v)
+						createAuraBar(strtrim(v or ""), pendingAuraName ~= "" and pendingAuraName or nil)
+						AceConfigRegistry:NotifyChange("ChonkyBirb")
+					end,
+				},
+				status = { order = 4, type = "description", fontSize = "medium", name = function() return lastAuraCreateStatus end },
+			},
+		},
+	}
+	local descs = Chonk:GetBarsForSpec(H.PlayerClassID(), H.PlayerSpecIndex())
+	for i = 1, #descs do
+		if descs[i].source == "aurabar" then
+			args[descs[i].id] = buildAuraBarGroup(descs[i], i)
+		end
+	end
+	return args
 end
 
 ------------------------------------------------------------
@@ -1064,7 +1401,9 @@ local function buildBarsArgs()
 	local args = {}
 	local descs = Chonk:GetBarsForSpec(H.PlayerClassID(), H.PlayerSpecIndex())
 	for i = 1, #descs do
-		args[descs[i].id] = buildBarGroup(descs[i], i)
+		if descs[i].source ~= "aurabar" then   -- aura bars have their own tab
+			args[descs[i].id] = buildBarGroup(descs[i], i)
+		end
 	end
 	return args
 end
@@ -1095,6 +1434,10 @@ local function buildOptions()
 			bars = {
 				order = 2, type = "group", name = L["Bars"], childGroups = "tree",
 				args = buildBarsArgs(),
+			},
+			auraBars = {
+				order = 3, type = "group", name = L["Aura Bars"], childGroups = "tree",
+				args = buildAuraBarsArgs(),
 			},
 			profiles = buildProfilesGroup(),
 		},

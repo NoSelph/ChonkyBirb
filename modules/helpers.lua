@@ -67,6 +67,12 @@ function H.GetPlayerAura(spellID)
 	if ok then return v end
 end
 
+-- True while aura data is secret (combat, encounter, M+, PvP match): the aura buttons refuse addon calls then.
+function H.AurasSecret()
+	local fn = C_Secrets and C_Secrets.ShouldAurasBeSecret
+	return fn ~= nil and fn() == true
+end
+
 -- Max cumulative aura stacks (plain number).
 function H.SpellMaxAuraStacks(spellID)
 	local fn = C_Spell and C_Spell.GetSpellMaxCumulativeAuraApplications

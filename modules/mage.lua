@@ -4,9 +4,14 @@ local D = Chonk.BarDefs
 local C = Chonk.BarColors
 local PT = Enum.PowerType
 
--- Mage: Mana everywhere, Arcane Charges (pips) for Arcane.
+-- Mage: Mana everywhere, Arcane Charges (pips) and Arcane Salvo stacks for Arcane.
 Chonk.Registry[8] = {
-	[1] = { D.power("mana", "Mana", PT.Mana, C.mana), D.seg("arcaneCharges", "Arcane Charges", PT.ArcaneCharges, C.arcane, 4), D.health() },
+	[1] = {
+		D.power("mana", "Mana", PT.Mana, C.mana),
+		D.seg("arcaneCharges", "Arcane Charges", PT.ArcaneCharges, C.arcane, 4),
+		D.aura("arcaneSalvo", "Arcane Salvo", 1242974, C.arcaneSalvo, { mode = "pips", text = "[cur]" }),
+		D.health(),
+	},
 	[2] = { D.power("mana", "Mana", PT.Mana, C.mana), D.health() },
 	[3] = { D.power("mana", "Mana", PT.Mana, C.mana), D.health() },
 }
