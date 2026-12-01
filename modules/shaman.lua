@@ -21,3 +21,15 @@ Chonk.CastGen[188196] = { pt = PT.Maelstrom, amount = 6 }    -- Lightning Bolt
 Chonk.CastGen[51505]  = { pt = PT.Maelstrom, amount = 8 }    -- Lava Burst
 Chonk.CastGen[188443] = { pt = PT.Maelstrom, amount = 2 }    -- Chain Lightning
 Chonk.CastGen[462818] = { pt = PT.Maelstrom, amount = 10 }   -- Icefury
+
+-- Forever: Mana, plus an aura bar for Maelstrom Weapon stacks.
+if Chonk.isForever then
+	Chonk.Registry[7] = {
+		[1] = {
+			D.power("mana", "Mana", PT.Mana, C.mana),
+			D.aura("maelstromWeapon", "Maelstrom Weapon", 408505, C.maelstrom,
+				{ mode = "pips", text = "[cur]", visibility = { mode = "auto" }, max = 5 }),
+			D.health(),
+		},
+	}
+end

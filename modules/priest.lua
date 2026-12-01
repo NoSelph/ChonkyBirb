@@ -21,3 +21,8 @@ Chonk.CastGen[450983] = { pt = PT.Insanity, amount = 6 }    -- Void Blast
 Chonk.CastGen[15407]  = { pt = PT.Insanity, amount = 3 }    -- Mind Flay (channel)
 Chonk.CastGen[391403] = { pt = PT.Insanity, amount = 4 }    -- Mind Flay: Insanity (channel)
 Chonk.CastGen[263165] = { pt = PT.Insanity, amount = 6 }    -- Void Torrent (channel)
+
+-- Forever: Mana only, no Insanity.
+if Chonk.isForever then
+	Chonk.Registry[5] = { [1] = { D.power("mana", "Mana", PT.Mana, C.mana), D.health() } }
+end

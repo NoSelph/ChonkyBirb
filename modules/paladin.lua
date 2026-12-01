@@ -10,3 +10,8 @@ Chonk.Registry[2] = {
 	[2] = { D.seg("holyPower", "Holy Power", PT.HolyPower, C.holyPower, 5), D.power("mana", "Mana", PT.Mana, C.mana), D.health() },
 	[3] = { D.seg("holyPower", "Holy Power", PT.HolyPower, C.holyPower, 5), D.power("mana", "Mana", PT.Mana, C.mana), D.health() },
 }
+
+-- Forever: Mana only, no Holy Power.
+if Chonk.isForever then
+	Chonk.Registry[2] = { [1] = { D.power("mana", "Mana", PT.Mana, C.mana), D.health() } }
+end

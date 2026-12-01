@@ -72,16 +72,18 @@ end
 
 -- Override first, else the spell's own maximum (talents included); the API goes secret in combat, so keep the last plain value.
 -- A spell with no stack count at all (0) is a presence aura: it reports 0 applications even while it's up.
+-- A preset can bring its own max: it fills in when the game has none, and the bar stays count-driven.
 function ResourceBar:AuraMax()
+	local declared = self.desc.auraMax
 	local m = H.SpellMaxAuraStacks(self.desc.auraSpellID)
 	if H.IsUsableNumber(m) then
-		self._auraStackless = (m < 1)
+		self._auraStackless = (m < 1) and not declared
 		if m >= 1 then self._auraMaxKnown = m end
 	end
 	local a = self.cfg.aura
 	local override = (a and a.maxOverride) or 0
 	if override > 0 then return override end
-	return self._auraMaxKnown or 1
+	return self._auraMaxKnown or declared or 1
 end
 
 function ResourceBar:AuraPipCount()

@@ -32,6 +32,36 @@ function H.PowerRegen(powerType)
 	if ok then return base end
 end
 
+-- Forever keeps combo points on the target: the player's power holds the old count across a target swap.
+function H.ComboPoints()
+	if Chonk.isForever then
+		local ok, v = pcall(GetComboPoints, "player", "target")
+		if ok then return v end
+		return
+	end
+	return H.UnitPower("player", Enum.PowerType.ComboPoints, false)
+end
+
+-- Forever: the engine's percent/missing readers only see the player's power, not the combo points sitting on the target.
+-- Those are never secret, so plain math does the job.
+local function targetCombo(powerType)
+	if not (Chonk.isForever and powerType == Enum.PowerType.ComboPoints) then return end
+	local cur, max = H.ComboPoints(), H.UnitPowerMax("player", powerType, false)
+	if H.IsUsableNumber(cur) and H.IsUsableNumber(max) and max > 0 then return cur, max end
+end
+
+function H.PowerPercent(powerType, curve)
+	local cur, max = targetCombo(powerType)
+	if cur then return curve:Evaluate(cur / max) end
+	return H.UnitPowerPercent("player", powerType, false, curve)
+end
+
+function H.PowerMissing(powerType)
+	local cur, max = targetCombo(powerType)
+	if cur then return max - cur end
+	return H.UnitPowerMissing("player", powerType, false)
+end
+
 function H.UnitHealth(unit)
 	local ok, v = pcall(UnitHealth, unit)
 	if ok then return v end

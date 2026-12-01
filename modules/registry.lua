@@ -4,7 +4,7 @@ local ADDON, Chonk = ...
 
 local L = LibStub("AceLocale-3.0"):GetLocale("ChonkyBirb")
 
-Chonk.Registry = {}   -- [classID][specIndex] = ordered bar descriptor list
+Chonk.Registry = {}   -- [classID][specIndex] = ordered bar descriptor list (Forever: always spec 1)
 Chonk.Sources = {}    -- [source] = function(bar) -> cur, max (bespoke resource readers)
 Chonk.CastGen = {}    -- [spellID] = { pt, amount | bySpec } (cast-time generation, display units)
 
@@ -49,10 +49,11 @@ function Defs.health()
 end
 
 -- Built-in aura stack bar. opts: mode ("bar" | "pips"), text (first text field), visibility; all one-time seeds.
+-- opts.max = the stack cap to use when the game won't give one.
 function Defs.aura(id, labelKey, spellID, color, opts)
 	opts = opts or {}
 	return { id = id, label = L[labelKey], source = "aurabar", auraSpellID = spellID, kind = "power", defaultColor = color,
-		defaultMode = opts.mode, defaultText = opts.text or "[curmax]", defaultVisibility = opts.visibility }
+		defaultMode = opts.mode, defaultText = opts.text or "[curmax]", defaultVisibility = opts.visibility, auraMax = opts.max }
 end
 
 -- Aura bars come out as fresh copies: the kind follows the profile's display mode, the label the game's spell name.

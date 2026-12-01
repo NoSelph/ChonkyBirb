@@ -66,6 +66,7 @@ Chonk.CastGen[274283] = { pt = PT.LunarPower, amount = 40 }   -- Full Moon
 -- Moonkin alone has several variant ids (glyphs/races).
 local FORM_KEYS = {
 	[1] = "formMurderMittens", [3] = "formZoomies", [4] = "formSoggy", [5] = "formAbsoluteUnit",
+	[8] = "formAbsoluteUnit",   -- Dire Bear (Forever)
 	[27] = "formTurboBirb", [29] = "formBirb",
 	[31] = "formBorb", [32] = "formBorb", [33] = "formBorb", [34] = "formBorb", [35] = "formBorb",
 }
@@ -101,4 +102,20 @@ function Forms:Get()
 	ctx.formJustAGuy = formId == nil or formId == 0
 
 	return ctx
+end
+
+-- Forever: Mana, Energy and Rage follow the form, Eclipse stacks get an aura bar.
+-- No specs there, so the matrix goes empty and Automatic just follows whatever power is on display.
+if Chonk.isForever then
+	Chonk.Registry[DRUID] = {
+		[1] = {
+			D.power("mana", "Mana", PT.Mana, C.mana, AUTO),
+			D.power("energy", "Energy", PT.Energy, C.energy, AUTO),
+			D.power("rage", "Rage", PT.Rage, C.rage, AUTO),
+			D.seg("comboPoints", "Combo Points", PT.ComboPoints, C.combo, 5, AUTO),
+			D.aura("eclipse", "Eclipse", 408255, C.astral, { mode = "pips", text = "[cur]", visibility = AUTO, max = 4 }),
+			D.health(),
+		},
+	}
+	Chonk.DruidAuto = {}
 end

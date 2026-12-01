@@ -1,4 +1,4 @@
-## Interface: 120000, 120001, 120005, 120007, 120100, 120105
+## Interface: 120000, 120001, 120005, 120007, 120100, 120105, 120107, 16001
 ## Title: ChonkyBirb
 ## Notes: Keep your birb chonky — per-spec resource bars
 ## Notes-deDE: Ressourcenleisten pro Spezialisierung, Zaubervorhersage, Färbung nach Prozent, bedingte Sichtbarkeit.
@@ -10,7 +10,7 @@
 ## Notes-zhCN: 各专精资源条，施法预演、百分比变色、条件显隐等。
 ## Notes-zhTW: 各專精資源條，施法預測、百分比變色、條件顯隱。
 ## Author: Selph
-## Version: 1.0.3
+## Version: 1.0.4
 ## SavedVariables: ChonkyBirbDB
 ## X-Category: Combat
 

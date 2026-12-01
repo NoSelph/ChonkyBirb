@@ -82,6 +82,11 @@ function Engine:RegisterEvents()
 	driver:RegisterEvent("UI_SCALE_CHANGED")
 	driver:RegisterEvent("DISPLAY_SIZE_CHANGED")
 	driver:RegisterEvent("RUNE_POWER_UPDATE")
+	-- Forever: combo points follow the target, and a swap or a transfer fires no power event.
+	if Chonk.isForever then
+		driver:RegisterEvent("PLAYER_TARGET_CHANGED")
+		driver:RegisterEvent("COMBO_TARGET_CHANGED")
+	end
 end
 
 function Engine:ScheduleRebuild()

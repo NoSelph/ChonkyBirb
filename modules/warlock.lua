@@ -25,3 +25,8 @@ Chonk.CastGen[434635] = { pt = PT.SoulShards, amount = 1 }     -- Ruination
 Chonk.CastGen[434506] = { pt = PT.SoulShards, bySpec = { [2] = 3, [3] = 2 } }   -- Infernal Bolt
 Chonk.CastGen[29722]  = { pt = PT.SoulShards, amount = 0.2 }   -- Incinerate (2 fragments)
 Chonk.CastGen[6353]   = { pt = PT.SoulShards, amount = 1 }     -- Soul Fire (10 fragments)
+
+-- Forever: Mana only, Soul Shards are bag items there.
+if Chonk.isForever then
+	Chonk.Registry[9] = { [1] = { D.power("mana", "Mana", PT.Mana, C.mana), D.health() } }
+end

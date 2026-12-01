@@ -679,7 +679,7 @@ function ResourceBar:UpdateContinuous()
 		if source == "health" then
 			color = H.UnitHealthPercent("player", false, self._colorCurve)
 		else
-			color = H.UnitPowerPercent("player", self.powerType, false, self._colorCurve)
+			color = H.PowerPercent(self.powerType, self._colorCurve)
 		end
 		if color then
 			self.bar:SetStatusBarColor(color:GetRGBA())
@@ -695,7 +695,7 @@ end
 -- A pip mid-recharge with a colour override gets its restore value refreshed instead.
 function ResourceBar:ApplyPipCurveColor()
 	if not (self._colorCurve and self.powerType) then return end
-	local color = H.UnitPowerPercent("player", self.powerType, false, self._colorCurve)
+	local color = H.PowerPercent(self.powerType, self._colorCurve)
 	if not color then return end
 	local r, g, b, a = color:GetRGBA()
 	for i = 1, self.pipCount do
@@ -764,7 +764,12 @@ function ResourceBar:UpdateSegmented()
 
 	if not self.powerType then return end
 
-	local cur = H.UnitPower("player", self.powerType, false)
+	local cur
+	if self.powerType == Enum.PowerType.ComboPoints then
+		cur = H.ComboPoints()
+	else
+		cur = H.UnitPower("player", self.powerType, false)
+	end
 	if H.IsNil(cur) then return end
 	self._cur = cur
 

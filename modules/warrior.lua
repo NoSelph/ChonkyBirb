@@ -10,3 +10,8 @@ Chonk.Registry[1] = {
 	[2] = { D.power("rage", "Rage", PT.Rage, C.rage), D.health() },
 	[3] = { D.power("rage", "Rage", PT.Rage, C.rage), D.health() },
 }
+
+-- Forever: Rage.
+if Chonk.isForever then
+	Chonk.Registry[1] = { [1] = { D.power("rage", "Rage", PT.Rage, C.rage), D.health() } }
+end

@@ -303,4 +303,6 @@ L["Add Tier"] = true
 L["Tier"] = true
 L["From Stacks"] = true
 L["Once this many stacks are reached, the whole bar takes the tier color."] = true
+L["Arcane Blast"] = true
+L["Eclipse"] = true
 L["Arcane Salvo"] = true

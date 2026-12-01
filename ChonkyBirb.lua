@@ -12,6 +12,9 @@ LibStub("LibSharedMedia-3.0"):Register("border", "ChonkyBirb 1PX", [[Interface\A
 
 _G.ChonkyBirb = Chonk
 
+local interface = select(4, GetBuildInfo()) or 0
+Chonk.isForever = interface >= 16000 and interface < 20000
+
 Chonk.modules = {}
 Chonk.moduleOrder = {}
 

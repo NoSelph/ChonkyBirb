@@ -31,7 +31,7 @@ Tags.percent = function(ctx)
 	if bar.desc.source == "health" then
 		pct = H.UnitHealthPercent("player", false, CurveConstants.ScaleTo100)
 	elseif bar.powerType then
-		pct = H.UnitPowerPercent("player", bar.powerType, false, CurveConstants.ScaleTo100)
+		pct = H.PowerPercent(bar.powerType, CurveConstants.ScaleTo100)
 	end
 	if H.IsNil(pct) then return "" end
 	return string.format("%.0f%%", pct)
@@ -43,7 +43,7 @@ Tags.deficit = function(ctx)
 	if bar.desc.source == "health" then
 		missing = H.UnitHealthMissing("player")
 	elseif bar.powerType then
-		missing = H.UnitPowerMissing("player", bar.powerType, false)
+		missing = H.PowerMissing(bar.powerType)
 	end
 	if H.IsNil(missing) then return "" end
 	return abbrev(missing)
@@ -51,8 +51,7 @@ end
 
 -- Absolute class-resource tags: read one specific resource regardless of the bar; class-gated in config.
 local RESOURCE_POWER = {
-	combopoints   = Enum.PowerType.ComboPoints,
-	soulshards    = Enum.PowerType.SoulShards,
+	soulshards   = Enum.PowerType.SoulShards,
 	holypower     = Enum.PowerType.HolyPower,
 	chi           = Enum.PowerType.Chi,
 	arcanecharges = Enum.PowerType.ArcaneCharges,
@@ -67,6 +66,8 @@ local RESOURCE_POWER = {
 for token, pt in pairs(RESOURCE_POWER) do
 	Tags[token] = function() return abbrev(H.UnitPower("player", pt, false)) end
 end
+-- Combo points have their own reader, they sit on the target on Forever.
+Tags.combopoints = function() return abbrev(H.ComboPoints()) end
 
 -- Heal prediction tags read the health bar's calculator, filled right before the texts refresh.
 local function predictionTag(getter)
