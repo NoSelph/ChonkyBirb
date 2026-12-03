@@ -690,7 +690,7 @@ local function copyBarSettings(srcId, dstId)
 	end
 end
 
--- Prediction options only show on bars whose resource has curated generators.
+-- Gain prediction options only show on bars whose resource has curated generators.
 local function powerTypeHasCastGen(pt)
 	if pt == nil then return false end
 	for _, entry in pairs(Chonk.CastGen) do
@@ -730,36 +730,56 @@ local function buildStaggerColorsGroup(desc, id)
 end
 
 local function buildCastPredictionGroup(desc, id, p)
+	local hasGen = powerTypeHasCastGen(desc.powerType)
+	local hasCost = desc.source == "power" and desc.kind ~= "segmented"
 	local function off() return not Chonk.db.profile.bars[id].castPredict end
+	local function costOff() return not Chonk.db.profile.bars[id].castCost end
 	return {
 		order = 55, type = "group", name = L["Cast Prediction"],
-		hidden = not powerTypeHasCastGen(desc.powerType),
+		hidden = not (hasGen or hasCost),
 		args = {
 			castPredict = {
 				order = 1, type = "toggle", name = L["Predict cast generation"], width = "double",
 				desc = L["While casting, preview the resource the cast will generate as a ghost segment."],
+				hidden = not hasGen,
 				arg = p .. "castPredict", get = get, set = setNotify,
 			},
-			spacer = { order = 1.5, type = "description", name = " " },
+			spacer = { order = 1.5, type = "description", name = " ", hidden = not hasGen },
 			castColorMode = {
 				order = 2, type = "select", name = L["Color Mode"],
 				values = { bar = L["Bar Color + Opacity"], custom = L["Custom Color"] },
 				sorting = { "bar", "custom" },
+				hidden = not hasGen,
 				disabled = off,
 				arg = p .. "castColorMode", get = get, set = setNotify,
 			},
 			castAlpha = {
 				order = 3, type = "range", name = L["Opacity"], min = 0, max = 1, step = 0.05, isPercent = true,
-				hidden = function() return Chonk.db.profile.bars[id].castColorMode == "custom" end,
+				hidden = function() return not hasGen or Chonk.db.profile.bars[id].castColorMode == "custom" end,
 				disabled = off,
 				arg = p .. "castAlpha", get = get, set = set,
 			},
 			castColor = {
 				order = 4, type = "color", name = L["Prediction Color"], hasAlpha = true,
 				desc = L["Color and opacity of the cast-prediction ghost."],
-				hidden = function() return Chonk.db.profile.bars[id].castColorMode ~= "custom" end,
+				hidden = function() return not hasGen or Chonk.db.profile.bars[id].castColorMode ~= "custom" end,
 				disabled = off,
 				arg = p .. "castColor", get = getColor, set = setColor,
+			},
+			costGap = { order = 9, type = "description", name = " ", hidden = not (hasGen and hasCost) },
+			castCost = {
+				order = 10, type = "toggle", name = L["Predict cast cost"], width = "double",
+				desc = L["While casting, highlight the resource the cast will spend."],
+				hidden = not hasCost,
+				arg = p .. "castCost", get = get, set = setNotify,
+			},
+			costSpacer = { order = 10.5, type = "description", name = " ", hidden = not hasCost },
+			castCostColor = {
+				order = 11, type = "color", name = L["Cost Color"], hasAlpha = true,
+				desc = L["Color and opacity of the cost highlight."],
+				hidden = not hasCost,
+				disabled = costOff,
+				arg = p .. "castCostColor", get = getColor, set = setColor,
 			},
 		},
 	}

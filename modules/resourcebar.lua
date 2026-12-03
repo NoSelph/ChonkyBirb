@@ -9,6 +9,14 @@ local DEFAULT_BORDER = [[Interface\AddOns\ChonkyBirb\media\textures\CHONK1PXBord
 
 local GHOST_ALPHA = 0.35
 
+-- The cost veil sticks this corner to the fill's end edge and fills back over it.
+local COST_ANCHOR = {
+	right = { point = "TOPRIGHT",   reverse = true },
+	left  = { point = "TOPLEFT",    reverse = false },
+	up    = { point = "TOPLEFT",    reverse = true },
+	down  = { point = "BOTTOMLEFT", reverse = false },
+}
+
 local ResourceBar = {}
 ResourceBar.__index = ResourceBar
 Chonk.ResourceBar = ResourceBar
@@ -47,14 +55,19 @@ function Chonk.CreateResourceBar(desc)
 		self.pips = {}
 		self.pipCount = 0
 	else
-		-- Continuous-bar cast ghost: a StatusBar hanging off the fill's edge inside a clip frame.
-		-- Its own (gain/max) math does the sizing, no addon arithmetic on the secret value/max.
+		-- Continuous-bar cast ghosts: StatusBars hanging off the fill's edge inside a clip frame.
+		-- Their own (amount/max) math does the sizing, no addon arithmetic on the secret value/max.
 		local clip = CreateFrame("Frame", nil, container)
 		clip:SetClipsChildren(true)
+		-- Clipped children draw at the clip's level, so the clip's gotta sit above the fill.
+		clip:SetFrameLevel(bar:GetFrameLevel() + 1)
 		self.castClip = clip
 		local overlay = CreateFrame("StatusBar", nil, clip)
 		overlay:Hide()
 		self.castOverlay = overlay
+		local cost = CreateFrame("StatusBar", nil, clip)
+		cost:Hide()
+		self.costOverlay = cost
 	end
 
 	return self
@@ -201,12 +214,24 @@ function ResourceBar:ApplySettings(cfg)
 
 	-- Cast ghost: same inner size, anchored to the fill's edge, clipped to the inner area.
 	insetPoints(self.castClip, c, inset)
+	local innerW, innerH = math.max(cfg.width - inset * 2, 1), math.max(cfg.height - inset * 2, 1)
 	local overlay = self.castOverlay
-	overlay:SetSize(math.max(cfg.width - inset * 2, 1), math.max(cfg.height - inset * 2, 1))
+	overlay:SetSize(innerW, innerH)
 	overlay:ClearAllPoints()
 	overlay:SetPoint("TOPLEFT", self.bar:GetStatusBarTexture(), "TOPRIGHT", 0, 0)
 	overlay:SetStatusBarTexture(LSM:Fetch("statusbar", cfg.texture) or DEFAULT_TEXTURE)
 	overlay:SetStatusBarColor(resolveCastColor(self))
+
+	local ca = COST_ANCHOR[dir] or COST_ANCHOR.right
+	local cc = cfg.castCostColor
+	local cost = self.costOverlay
+	cost:SetSize(innerW, innerH)
+	cost:ClearAllPoints()
+	cost:SetPoint(ca.point, self.bar:GetStatusBarTexture(), ca.point, 0, 0)
+	cost:SetStatusBarTexture(LSM:Fetch("statusbar", cfg.texture) or DEFAULT_TEXTURE)
+	cost:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
+	cost:SetReverseFill(ca.reverse)
+	cost:SetStatusBarColor(cc[1], cc[2], cc[3], cc[4] or 1)
 
 	self:LayoutHealPrediction()
 	if self.isAuraBar then self:LayoutAuraBar() end
@@ -610,6 +635,7 @@ function ResourceBar:Update()
 		self:UpdateContinuous()
 	end
 	self:UpdateCastOverlay()
+	self:UpdateCostOverlay()
 	self:UpdateMarkers()
 end
 
@@ -780,9 +806,14 @@ function ResourceBar:UpdateSegmented()
 	self:RefreshTexts(cur, max)
 end
 
-local function currentCastSpellID()
+local function castingSpellID()
 	local ok, _, _, _, _, _, _, _, _, spellID = pcall(UnitCastingInfo, "player")
-	if ok and spellID ~= nil then return spellID end
+	if ok then return spellID end
+end
+
+local function currentCastSpellID()
+	local spellID = castingSpellID()
+	if spellID ~= nil then return spellID end
 	local okc, _, _, _, _, _, _, _, chSpellID = pcall(UnitChannelInfo, "player")
 	if okc then return chSpellID end
 end
@@ -816,6 +847,24 @@ function ResourceBar:UpdateCastOverlay()
 		end
 		overlay:SetMinMaxValues(0, self._max)
 		overlay:SetValue(amount)
+		overlay:Show()
+	else
+		overlay:Hide()
+	end
+end
+
+-- Casts only, channels don't get a veil.
+function ResourceBar:UpdateCostOverlay()
+	local overlay = self.costOverlay
+	if not overlay then return end
+	local cost
+	if self.cfg.castCost and not H.IsNil(self._max) then
+		local spellID = castingSpellID()
+		if spellID ~= nil then cost = H.SpellPowerCost(spellID, self.powerType) end
+	end
+	if cost then
+		overlay:SetMinMaxValues(0, self._max)
+		overlay:SetValue(cost)
 		overlay:Show()
 	else
 		overlay:Hide()

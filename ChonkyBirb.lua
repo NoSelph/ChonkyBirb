@@ -65,6 +65,8 @@ local defaults = {
 				castPredict = false,
 				castColorMode = "bar",   -- "bar" = live bar color + castAlpha | "custom" = castColor
 				castAlpha = 0.35,
+				castCost = false,
+				castCostColor = { 0, 0, 0, 0.5 },
 				-- Health bar only. Modes: healthBar | healthBarOverflow | overlay | frame.
 				healPrediction = {
 					healAbsorb = { enabled = true, color = { 0.50, 0.35, 0.65, 0.90 }, anchorMode = "healthBar", frameEdge = "END", cap = 1.0, barSize = 1.0, barAlign = "CENTER" },
