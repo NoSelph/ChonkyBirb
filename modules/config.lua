@@ -1020,11 +1020,23 @@ local function buildBarGroup(desc, order)
 			},
 			borderSize = {
 				order = 37, type = "range", name = L["Border Size"],
-				min = 0, max = 16, step = 1, arg = { p .. "border.size", "barDefaults.border.size" }, get = getInh, set = setInh,
+				min = 0, max = 32, step = 1, arg = { p .. "border.size", "barDefaults.border.size" }, get = getInh, set = setInh,
 			},
 			borderColor = {
 				order = 38, type = "color", name = L["Border Color"], hasAlpha = true,
 				arg = { p .. "border.color", "barDefaults.border.color" }, get = getInhColor, set = setInhColor,
+			},
+			borderInset = {
+				order = 38.5, type = "range", name = L["Inner Margin"],
+				desc = L["Space between the frame's edge and the bar."],
+				min = 0, max = 32, step = 1,
+				arg = { p .. "border.inset", "barDefaults.border.inset" },
+				-- Left alone, it follows the border size.
+				get = function(info)
+					local b, d = Chonk.db.profile.bars[id].border, Chonk.db.profile.barDefaults.border
+					return getInh(info) or b.size or d.size or 0
+				end,
+				set = setInh,
 			},
 			resetAppearance = {
 				order = 39, type = "execute", name = L["Reset to default"],
@@ -1368,10 +1380,19 @@ local function buildGeneralGroup()
 				args = {
 					edge = { order = 1, type = "select", dialogControl = "LSM30_Border", values = borders, name = L["Border Texture"],
 						arg = "barDefaults.border.edge", get = get, set = set },
-					size = { order = 2, type = "range", name = L["Border Size"], min = 0, max = 16, step = 1,
+					size = { order = 2, type = "range", name = L["Border Size"], min = 0, max = 32, step = 1,
 						arg = "barDefaults.border.size", get = get, set = set },
 					color = { order = 3, type = "color", name = L["Border Color"], hasAlpha = true,
 						arg = "barDefaults.border.color", get = getColor, set = setColor },
+					inset = { order = 4, type = "range", name = L["Inner Margin"],
+						desc = L["Space between the frame's edge and the bar."],
+						min = 0, max = 32, step = 1,
+						arg = "barDefaults.border.inset",
+						get = function(info)
+							local d = Chonk.db.profile.barDefaults.border
+							return get(info) or d.size or 0
+						end,
+						set = set },
 				},
 			},
 			defaultBackground = {

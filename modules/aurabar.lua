@@ -234,20 +234,25 @@ local function applyLayout(self, pool)
 	local inside = pool.inside
 	if follow and not inside then
 		inside = { pipBgs = {}, markerHosts = {} }
-		inside.chrome = CreateFrame("Frame", nil, main.btn, "BackdropTemplate")
+		inside.chrome = CreateFrame("Frame", nil, main.btn)
 		inside.chrome.bg = inside.chrome:CreateTexture(nil, "BACKGROUND")
+		inside.edge = CreateFrame("Frame", nil, main.btn, "BackdropTemplate")
 		pool.inside = inside
 	end
 	if inside then
-		local chrome = inside.chrome
+		local chrome, edge = inside.chrome, inside.edge
 		chrome:ClearAllPoints()
 		chrome:SetAllPoints(c)
 		chrome:SetFrameLevel(baseLevel + 1)
+		edge:ClearAllPoints()
+		edge:SetAllPoints(c)
+		edge:SetFrameLevel(self:BorderLevel())
 		if follow then
-			self:StyleBorder(chrome, true)
+			self:StyleBorder(edge, true)
 			self:StyleBackground(chrome.bg, true)
 		end
 		chrome:SetShown(follow)
+		edge:SetShown(follow)
 	end
 	self._auraInside = follow
 

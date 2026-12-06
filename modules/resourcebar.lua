@@ -31,7 +31,7 @@ function Chonk.CreateResourceBar(desc)
 	self.segmented = (desc.kind == "segmented")
 	self.isAuraBar = (desc.source == "aurabar")
 
-	local container = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+	local container = CreateFrame("Frame", nil, UIParent)
 	container:SetFrameStrata("MEDIUM")
 	container:SetClampedToScreen(true)
 	container:Hide()   -- Visibility:ProcessAll reveals the right bars, no rebuild flash
@@ -43,9 +43,13 @@ function Chonk.CreateResourceBar(desc)
 	local bar = CreateFrame("StatusBar", nil, container)
 	self.bar = bar
 
+	local edge = CreateFrame("Frame", nil, container, "BackdropTemplate")
+	edge:SetAllPoints(container)
+	self.borderFrame = edge
+
 	local textHost = CreateFrame("Frame", nil, container)
 	textHost:SetAllPoints(container)
-	textHost:SetFrameLevel(container:GetFrameLevel() + 10)   -- text above fill/pips
+	textHost:SetFrameLevel(self:BorderLevel() + 1)
 	self.textHost = textHost
 	self.fontStrings = {}
 	self.fontObjects = {}
@@ -102,17 +106,23 @@ local function eff(ov, def, key)
 	return v
 end
 
--- Border thickness in snapped pixels, 0 without a border.
+-- How far the bar sits inside the frame, in snapped pixels; 0 without a border.
 function ResourceBar:BorderInset(px)
 	local cfg, def = self.cfg, Chonk.db.profile.barDefaults
 	local bdEdge = eff(cfg.border, def.border, "edge")
 	local bdSize = eff(cfg.border, def.border, "size")
 	if not (bdEdge and bdEdge ~= "None" and (bdSize or 0) > 0) then return 0 end
-	local inset = bdSize
+	local inset = eff(cfg.border, def.border, "inset") or bdSize
+	if inset <= 0 then return 0 end
 	local maxInset = math.floor(math.min(cfg.width, cfg.height) / 2) - 1
 	if inset > maxInset then inset = maxInset end
 	if inset < 1 then inset = 1 end
 	return H.Snap(inset, px)
+end
+
+-- The border ring draws over the fill, its overlays and the markers; only the texts go above.
+function ResourceBar:BorderLevel()
+	return self.bar:GetFrameLevel() + (self.isAuraBar and 17 or 7)
 end
 
 -- The border ring as a backdrop on any frame; off = bare.
@@ -160,12 +170,13 @@ function ResourceBar:ApplySettings(cfg)
 	-- Strata on the container: children inherit it, the whole bar changes layer together.
 	c:SetFrameStrata(eff(cfg, def, "strata") or "MEDIUM")
 
-	-- Border on the container; bar/bg/pips are inset by its thickness so the ring shows.
+	-- Border and background: bar/bg/pips sit inside by the margin.
 	-- An aura bar that follows its aura wears both inside the aura button instead (aurabar.lua), the container stays bare.
 	local inset = self:BorderInset(px)
 	self.inset = inset
 	local follow = self:FollowsAura()
-	self:StyleBorder(c, not follow)
+	self.borderFrame:SetFrameLevel(self:BorderLevel())
+	self:StyleBorder(self.borderFrame, not follow)
 	self:StyleBackground(self.bg, not follow)
 
 	self:LayoutTexts()
@@ -552,8 +563,8 @@ function ResourceBar:LayoutMarkerHosts(hosts, parent)
 		local tickW = H.Snap(m.width or 2, px)
 		local shrink = math.ceil(tickW / 2)
 		local clip = host.clipFrame
-		-- The clipped subtree renders at ITS level: above the heal prediction segments, or above the aura tier overlays.
-		clip:SetFrameLevel(self.bar:GetFrameLevel() + (self.isAuraBar and 15 or 5))
+		-- The clipped subtree renders at ITS level: right under the border ring.
+		clip:SetFrameLevel(self:BorderLevel() - 2)
 		clip:ClearAllPoints()
 		if vertical then
 			clip:SetPoint("TOPLEFT", c, "TOPLEFT",
