@@ -93,7 +93,7 @@ function Chonk:GetBarsForSpec(classID, specIndex)
 			local e = custom[key]
 			if (not e.class or e.class == classID) and (not e.spec or e.spec == specIndex) then
 				local d = resolveAura({
-					id = key, label = e.label or tostring(e.spellID), source = "aurabar", auraSpellID = e.spellID,
+					id = key, label = e.label or tostring(e.spellID), source = "aurabar", auraSpellID = e.spellID, auraUnit = e.unit,
 					defaultColor = Chonk.BarColors.auraDefault, defaultMode = "pips", defaultText = "[curmax]", custom = true,
 				}, profile.bars[key])
 				if e.name and e.name ~= "" then   -- player-given name wins over the spell name

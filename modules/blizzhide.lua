@@ -7,7 +7,7 @@ Chonk.BlizzHide = BlizzHide
 
 local driver = CreateFrame("Frame")
 
--- Nameplate CVars can be locked in combat: defer to PLAYER_REGEN_ENABLED, and pcall as a backstop.
+-- Nameplate CVars can be locked in combat: defer to PLAYER_REGEN_ENABLED.
 function BlizzHide:SetPRD(hide)
 	local value = hide and "0" or "1"
 	if InCombatLockdown() then
@@ -16,13 +16,13 @@ function BlizzHide:SetPRD(hide)
 		return
 	end
 	self.pending = nil
-	pcall(SetCVar, "nameplateShowSelf", value)
+	C_CVar.SetCVar("nameplateShowSelf", value)
 end
 
 driver:SetScript("OnEvent", function()
 	driver:UnregisterEvent("PLAYER_REGEN_ENABLED")
 	if BlizzHide.pending then
-		pcall(SetCVar, "nameplateShowSelf", BlizzHide.pending)
+		C_CVar.SetCVar("nameplateShowSelf", BlizzHide.pending)
 		BlizzHide.pending = nil
 	end
 end)

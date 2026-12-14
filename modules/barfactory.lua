@@ -91,7 +91,7 @@ function BarFactory:Rebuild()
 		end
 	end
 
-	if Chonk.Visibility then Chonk.Visibility:MarkDirty() end
+	Chonk.Visibility:MarkDirty()
 
 	self:UpdateAll()
 end

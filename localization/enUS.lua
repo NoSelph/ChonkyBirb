@@ -282,10 +282,14 @@ L["Humanoid Form"] = true
 -- Aura bars
 L["Aura Bars"] = true
 L["Create an aura bar"] = true
-L["Aura bars track an aura on you like a resource bar. Useful for auras whose stack count you want to keep an eye on."] = true
+L["Aura bars track an aura on you or on your target like a resource bar. They only work with auras that have stacks."] = true
+L["Track on"] = true
+L["Who carries the aura. This can't be changed once the bar is created."] = true
+L["Player"] = true
+L["Target"] = true
+L["On your target, a bar can only track your own debuffs on an enemy and your own buffs on an ally. A debuff on an ally or a buff on an enemy will never show."] = true
 L["Spell ID, name, or a shift-clicked spell link."] = true
 L["Unknown spell."] = true
-L["Created: %s"] = true
 L["Remove this bar"] = true
 L["Remove this aura bar and its settings."] = true
 L["Aura"] = true

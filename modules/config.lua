@@ -1063,8 +1063,15 @@ end
 -- Aura bars
 ------------------------------------------------------------
 
-local lastAuraCreateStatus = ""
+-- A refused creation says why on the create page. The note only lives through the redraw that follows the attempt:
+-- any later one (tab switch, reopened window) drops it.
+local auraCreateError, auraCreateErrorTime = "", 0
+local function auraCreateStatus()
+	if GetTime() - auraCreateErrorTime > 1 then auraCreateError = "" end
+	return auraCreateError
+end
 local pendingAuraName = ""   -- typed in the create page, consumed by the next creation
+local pendingAuraUnit = "player"   -- same deal: picked in the create page, back to player after each creation
 
 local function auraMaxFor(id)
 	local bars = Chonk.BarFactory and Chonk.BarFactory.bars
@@ -1149,6 +1156,12 @@ local function buildAuraBarGroup(desc, order)
 		order = 3.1, type = "description", fontSize = "medium", width = "full",
 		name = string.format("%s (%d)", name or "?", desc.auraSpellID), image = icon, imageWidth = 16, imageHeight = 16,
 	}
+	if desc.auraUnit == "target" then
+		args.auraUnitNote = {
+			order = 3.12, type = "description", fontSize = "medium", width = "full",
+			name = L["On your target, a bar can only track your own debuffs on an enemy and your own buffs on an ally. A debuff on an ally or a buff on an enemy will never show."],
+		}
+	end
 	if desc.custom then
 		args.auraName = {
 			order = 3.15, type = "input", width = "full", name = L["Bar name"],
@@ -1234,7 +1247,8 @@ local function createAuraBar(input, customName)
 		name = resolved
 	end
 	if not (id and name) then
-		lastAuraCreateStatus = "|cffff7f7f" .. L["Unknown spell."] .. "|r"
+		auraCreateError = "|cffff7f7f" .. L["Unknown spell."] .. "|r"
+		auraCreateErrorTime = GetTime()
 		return
 	end
 
@@ -1246,9 +1260,13 @@ local function createAuraBar(input, customName)
 		n = n + 1
 		key = "aura" .. id .. "_" .. n
 	end
-	auraBars[key] = { spellID = id, label = name, class = H.PlayerClassID(), spec = H.PlayerSpecIndex(), name = customName }
+	auraBars[key] = {
+		spellID = id, label = name, class = H.PlayerClassID(), spec = H.PlayerSpecIndex(), name = customName,
+		unit = (pendingAuraUnit == "target") and "target" or nil,
+	}
 	pendingAuraName = ""
-	lastAuraCreateStatus = "|cff7fff7f" .. string.format(L["Created: %s"], customName or name) .. "|r"
+	pendingAuraUnit = "player"
+	auraCreateError = ""
 	Chonk:Rebuild()
 	AceConfigRegistry:NotifyChange("ChonkyBirb")
 	AceConfigDialog:SelectGroup("ChonkyBirb", "auraBars", key)
@@ -1261,7 +1279,19 @@ local function buildAuraBarsArgs()
 			args = {
 				help = {
 					order = 1, type = "description", fontSize = "medium",
-					name = L["Aura bars track an aura on you like a resource bar. Useful for auras whose stack count you want to keep an eye on."],
+					name = L["Aura bars track an aura on you or on your target like a resource bar. They only work with auras that have stacks."],
+				},
+				unit = {
+					order = 2.5, type = "select", name = L["Track on"],
+					desc = L["Who carries the aura. This can't be changed once the bar is created."],
+					values = { player = L["Player"], target = L["Target"] }, sorting = { "player", "target" },
+					get = function() return pendingAuraUnit end,
+					set = function(_, v) pendingAuraUnit = v end,
+				},
+				unitNote = {
+					order = 2.6, type = "description", fontSize = "medium",
+					hidden = function() return pendingAuraUnit ~= "target" end,
+					name = L["On your target, a bar can only track your own debuffs on an enemy and your own buffs on an ally. A debuff on an ally or a buff on an enemy will never show."],
 				},
 				name = {
 					order = 2, type = "input", width = "full", name = L["Bar name"],
@@ -1278,7 +1308,7 @@ local function buildAuraBarsArgs()
 						AceConfigRegistry:NotifyChange("ChonkyBirb")
 					end,
 				},
-				status = { order = 4, type = "description", fontSize = "medium", name = function() return lastAuraCreateStatus end },
+				status = { order = 4, type = "description", fontSize = "medium", name = auraCreateStatus },
 			},
 		},
 	}

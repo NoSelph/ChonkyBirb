@@ -33,13 +33,13 @@ end
 
 function Engine:OnRefresh()
 	Chonk.BarFactory:Refresh()
-	if Chonk.Visibility then Chonk.Visibility:MarkDirty() end
+	Chonk.Visibility:MarkDirty()
 	self:UpdatePredictionTicker()
 end
 
 function Engine:Rebuild()
 	Chonk.BarFactory:Rebuild()
-	if Chonk.Visibility then Chonk.Visibility:MarkDirty() end
+	Chonk.Visibility:MarkDirty()
 	self:RegisterEvents()
 	self:UpdateStaggerTicker()
 	self:UpdatePredictionTicker()

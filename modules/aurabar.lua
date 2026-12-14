@@ -35,7 +35,7 @@ end
 
 -- Nothing can move in or out of the buttons while auras are secret: the whole settings pass waits for regen.
 function ResourceBar:AuraSettingsDeferred()
-	if not H.AurasSecret() then return false end
+	if not C_Secrets.ShouldAurasBeSecret() then return false end
 	if not (self._auraInside or self:FollowsAura()) then return false end
 	self._auraDirty = true
 	combatNotice()
@@ -75,7 +75,7 @@ end
 -- A preset can bring its own max: it fills in when the game has none, and the bar stays count-driven.
 function ResourceBar:AuraMax()
 	local declared = self.desc.auraMax
-	local m = H.SpellMaxAuraStacks(self.desc.auraSpellID)
+	local m = C_Spell.GetSpellMaxCumulativeAuraApplications(self.desc.auraSpellID)
 	if H.IsUsableNumber(m) then
 		self._auraStackless = (m < 1) and not declared
 		if m >= 1 then self._auraMaxKnown = m end
@@ -95,16 +95,32 @@ function ResourceBar:AuraPipCount()
 	return count, step
 end
 
+-- A spell ID can only pick out buffs on units we can assist and debuffs on everyone else, so a target bar swaps
+-- sides with its target. Own casts only there.
+local function syncFilter(pool)
+	local filter = "HELPFUL"
+	if pool.unit == "target" then
+		filter = UnitCanAssist("player", "target", true, true) and "HELPFUL|PLAYER" or "HARMFUL|PLAYER"
+	end
+	if pool.filter == filter then return end
+	pool.filter = filter
+	for key in pairs(pool.slots) do
+		pool.ac:SetAuraSlotFilterString(key, filter)
+	end
+end
+
 local function ensurePool(self)
 	local pool = pools[self.id]
 	if not pool then
 		local ac = CreateFrame("AuraContainer", nil, self.container, "CustomAuraContainerTemplate")
-		ac:SetUnit("player")
-		if ac.SetEditModePreviewEnabled then ac:SetEditModePreviewEnabled(false) end
+		ac:SetEditModePreviewEnabled(false)
 		pool = { ac = ac, slots = {}, spellID = self.desc.auraSpellID }
 		pools[self.id] = pool
 	end
 	local ac = pool.ac
+	pool.unit = self.desc.auraUnit or "player"   -- a removed bar can come back under the same id on the other unit
+	ac:SetUnit(pool.unit)
+	syncFilter(pool)
 	ac:SetParent(self.container)
 	ac:SetAllPoints(self.container)
 	ac:SetFrameLevel(self.container:GetFrameLevel() + 1)
@@ -121,7 +137,7 @@ local function getSlot(pool, key, kind)
 	end
 	slot = { kind = kind }
 	pool.slots[key] = slot
-	slot.btn = pool.ac:AddAuraSlot(key, "HELPFUL", {
+	slot.btn = pool.ac:AddAuraSlot(key, pool.filter, {
 		candidateFilters = { includeSpellIDs = { [pool.spellID] = true } },
 		initializeFrame = function(frame)
 			if kind == "text" then
@@ -158,9 +174,9 @@ local function feedFill(self, btn, sb, lo, hi)
 	end
 end
 
--- Buttons answer the mouse by default (aura tooltip); a resource bar shouldn't, so switch it off where allowed.
+-- Buttons answer the mouse by default (aura tooltip); a resource bar shouldn't.
 local function quiet(btn)
-	pcall(btn.EnableMouse, btn, false)
+	btn:EnableMouse(false)
 end
 
 local function placePip(btn, ac, x, pipW, pipH, level)
@@ -427,23 +443,17 @@ local function applyLayout(self, pool)
 end
 
 -- The buttons, and everything we put inside them, refuse addon calls while auras are secret: lay out only while
--- they aren't, and surface a failed attempt instead of hiding it; the next regen retries it.
+-- they aren't, the next regen catches up.
 function ResourceBar:LayoutAuraBar()
 	self._auraMax = self:AuraMax()
 	self._drivenText = drivenFormats(self, self._auraMax)
-	if H.AurasSecret() then
+	if C_Secrets.ShouldAurasBeSecret() then
 		self._auraDirty = true
 		combatNotice()
 		return
 	end
-	local pool = ensurePool(self)
-	local ok, err = pcall(applyLayout, self, pool)
-	if ok then
-		self._auraDirty = nil
-	else
-		self._auraDirty = true
-		geterrorhandler()(err)
-	end
+	applyLayout(self, ensurePool(self))
+	self._auraDirty = nil
 end
 
 -- Unlocked = positioning preview: the container can't be fed fake stacks, so our own fill/pips stand in.
@@ -495,15 +505,29 @@ local regen = CreateFrame("Frame")
 regen:RegisterEvent("PLAYER_REGEN_ENABLED")
 regen:SetScript("OnEvent", function()
 	combatNoticeShown = false
-	local bars = Chonk.BarFactory and Chonk.BarFactory.bars
-	local profile = Chonk.db and Chonk.db.profile
-	if not bars or not profile then return end
+	local bars, profile = Chonk.BarFactory.bars, Chonk.db.profile
 	for i = 1, #bars do
 		local bar = bars[i]
 		if bar._auraDirty then
 			bar:ApplySettings(profile.bars[bar.id])
 			bar:Position()
 			bar:Update()
+		end
+	end
+end)
+
+-- The container only hears about aura changes: a new target, or the same one changing side, needs a push.
+local watch = CreateFrame("Frame")
+watch:RegisterEvent("PLAYER_TARGET_CHANGED")
+watch:RegisterUnitEvent("UNIT_FACTION", "target")
+watch:RegisterUnitEvent("UNIT_FLAGS", "target")
+watch:SetScript("OnEvent", function()
+	local bars = Chonk.BarFactory.bars
+	for i = 1, #bars do
+		local pool = pools[bars[i].id]
+		if pool and pool.unit == "target" then
+			syncFilter(pool)
+			pool.ac:UpdateAllAuras()
 		end
 	end
 end)

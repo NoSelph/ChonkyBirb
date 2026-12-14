@@ -3,7 +3,6 @@ local ADDON, Chonk = ...
 -- Demon Hunter: Fury everywhere, plus Soul Fragments on Devourer (aura stacks).
 
 local L = LibStub("AceLocale-3.0"):GetLocale("ChonkyBirb")
-local H = Chonk.Helpers
 
 local D = Chonk.BarDefs
 local C = Chonk.BarColors
@@ -31,15 +30,15 @@ local SILENCE_THE_WHISPERS = DHIDS.SILENCE_THE_WHISPERS_SPELL_ID or 1227702
 -- Dark Heart stacks normally, Collapsing Star during Void Metamorphosis. Max = the active aura's max stacks (50 / 40).
 Chonk.Sources.soulfragments = function(bar)
 	local aura, max
-	if H.GetPlayerAura(VOID_METAMORPHOSIS) then
-		aura = H.GetPlayerAura(SILENCE_THE_WHISPERS)
-		max = H.SpellMaxAuraStacks(SILENCE_THE_WHISPERS)
+	if C_UnitAuras.GetPlayerAuraBySpellID(VOID_METAMORPHOSIS) then
+		aura = C_UnitAuras.GetPlayerAuraBySpellID(SILENCE_THE_WHISPERS)
+		max = C_Spell.GetSpellMaxCumulativeAuraApplications(SILENCE_THE_WHISPERS)
 	else
-		aura = H.GetPlayerAura(DARK_HEART)
-		max = H.SpellMaxAuraStacks(DARK_HEART)
+		aura = C_UnitAuras.GetPlayerAuraBySpellID(DARK_HEART)
+		max = C_Spell.GetSpellMaxCumulativeAuraApplications(DARK_HEART)
 	end
 
 	local cur = 0
-	if aura then cur = aura.applications end   -- testing the table is fine, applications itself is secret in combat
+	if aura then cur = aura.applications end
 	return cur, max
 end

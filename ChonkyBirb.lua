@@ -12,7 +12,7 @@ LibStub("LibSharedMedia-3.0"):Register("border", "ChonkyBirb 1PX", [[Interface\A
 
 _G.ChonkyBirb = Chonk
 
-local interface = select(4, GetBuildInfo()) or 0
+local interface = select(4, GetBuildInfo())
 Chonk.isForever = interface >= 16000 and interface < 20000
 
 Chonk.modules = {}
@@ -42,7 +42,7 @@ local defaults = {
 		linkGroup = { x = 0, y = 0 },   -- group-move slider handle (delta applied to every bar)
 		hidePRD = false,   -- hide Blizzard's Personal Resource Display (nameplateShowSelf CVar)
 		autoHide = { mounted = false, vehicle = false, petBattle = false },   -- hides ALL bars
-		auraBars = {},   -- player-made aura stack bars: [id] = { spellID, label, class, spec }
+		auraBars = {},   -- player-made aura stack bars: [id] = { spellID, label, class, spec, name, unit }, unit nil = player
 		-- Global appearance defaults; per-bar/per-text fields stay nil until overridden (see eff()).
 		barDefaults = {
 			strata = "LOW",   -- pip bars are seeded to MEDIUM so they can sit on top (see seedBar)
@@ -119,11 +119,7 @@ function Chonk:ApplySettings()
 end
 
 function Chonk:OnSlash(input)
-	if self.OpenConfig then
-		self:OpenConfig(input)
-	else
-		self:Print("options coming soon")
-	end
+	self:OpenConfig(input)
 end
 
 Chonk:RegisterEvent("PLAYER_LOGIN", "Initialize")

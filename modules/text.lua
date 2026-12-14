@@ -29,7 +29,7 @@ Tags.percent = function(ctx)
 	local bar = ctx.bar
 	local pct
 	if bar.desc.source == "health" then
-		pct = H.UnitHealthPercent("player", false, CurveConstants.ScaleTo100)
+		pct = UnitHealthPercent("player", false, CurveConstants.ScaleTo100)
 	elseif bar.powerType then
 		pct = H.PowerPercent(bar.powerType, CurveConstants.ScaleTo100)
 	end
@@ -41,7 +41,7 @@ Tags.deficit = function(ctx)
 	local bar = ctx.bar
 	local missing
 	if bar.desc.source == "health" then
-		missing = H.UnitHealthMissing("player")
+		missing = UnitHealthMissing("player")
 	elseif bar.powerType then
 		missing = H.PowerMissing(bar.powerType)
 	end
@@ -64,7 +64,7 @@ local RESOURCE_POWER = {
 	mana          = Enum.PowerType.Mana,
 }
 for token, pt in pairs(RESOURCE_POWER) do
-	Tags[token] = function() return abbrev(H.UnitPower("player", pt, false)) end
+	Tags[token] = function() return abbrev(UnitPower("player", pt, false)) end
 end
 -- Combo points have their own reader, they sit on the target on Forever.
 Tags.combopoints = function() return abbrev(H.ComboPoints()) end

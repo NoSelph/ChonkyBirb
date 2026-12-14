@@ -220,7 +220,7 @@ end
 function ResourceBar:UpdateHealPrediction()
 	local calc, active = self.healCalc, self.predActive
 	if not (calc and active) then return end
-	if not pcall(UnitGetDetailedHealPrediction, "player", nil, calc) then return end
+	UnitGetDetailedHealPrediction("player", nil, calc)
 	local max = calc:GetMaximumHealth()
 	for i = 1, #active do
 		local feed = active[i]

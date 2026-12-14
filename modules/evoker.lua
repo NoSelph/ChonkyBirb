@@ -24,22 +24,22 @@ Chonk.Registry[13] = {
 -- Recharge fill (start/endTime for the filling point) only when nothing is secret.
 -- Otherwise just the count, and the pips fill without the animation.
 Chonk.Sources.essence = function()
-	local cur = H.UnitPower("player", PT.Essence, false)
-	local max = H.UnitPowerMax("player", PT.Essence, false)
+	local cur = UnitPower("player", PT.Essence, false)
+	local max = UnitPowerMax("player", PT.Essence, false)
 	if not (H.IsUsableNumber(cur) and H.IsUsableNumber(max)) then
 		return cur, max
 	end
 
-	local partial = H.UnitPartialPower("player", PT.Essence, false)
+	local partial = UnitPartialPower("player", PT.Essence, false)
 	if not H.IsUsableNumber(partial) then
 		return cur, max
 	end
 
-	local regen = H.PowerRegen(PT.Essence)
+	local regen = GetPowerRegenForPowerType(PT.Essence)
 	if not H.IsUsableNumber(regen) or regen == 0 then regen = 0.2 end
 	local duration = 1 / regen
 	local elapsed = (partial / 1000) * duration
-	local now = H.GetTime()
+	local now = GetTime()
 
 	local states = {}
 	for i = 1, cur do

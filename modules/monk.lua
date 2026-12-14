@@ -30,8 +30,8 @@ local HEAVY_AT    = (STAGGER_STATES and STAGGER_STATES.RED and STAGGER_STATES.RE
 local MODERATE_AT = (STAGGER_STATES and STAGGER_STATES.YELLOW and STAGGER_STATES.YELLOW.threshold) or 0.3
 
 Chonk.Sources.stagger = function(bar)
-	local stagger = H.UnitStagger("player")
-	local maxHealth = H.UnitHealthMax("player")
+	local stagger = UnitStagger("player")
+	local maxHealth = UnitHealthMax("player")
 
 	local level = bar._staggerLevel or "light"
 	if H.IsUsableNumber(stagger) and H.IsUsableNumber(maxHealth) and maxHealth > 0 then

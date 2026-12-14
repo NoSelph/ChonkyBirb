@@ -5,21 +5,16 @@ local ADDON, Chonk = ...
 local Vis = Chonk:RegisterModule({}, "visibility", "Visibility")
 Chonk.Visibility = Vis
 
--- Context only reads plain-returning status APIs; target-dependent calls sit under pcall.
+-- Context only reads plain-returning status APIs.
 function Vis:RefreshContext()
 	local ctx = {}
 
 	ctx.inCombat = InCombatLockdown()
-
-	local okV, inVehicle = pcall(UnitInVehicle, "player")
-	ctx.inVehicle = okV and inVehicle or false
-
-	ctx.inPetBattle = (C_PetBattles and C_PetBattles.IsInBattle()) or false
+	ctx.inVehicle = UnitInVehicle("player")
+	ctx.inPetBattle = C_PetBattles.IsInBattle()
 	ctx.perched = IsMounted()
 	ctx.flappin = IsFlying() or false
-
-	local okT, onTaxi = pcall(UnitOnTaxi, "player")
-	ctx.onTaxi = okT and onTaxi or false
+	ctx.onTaxi = UnitOnTaxi("player")
 
 	-- Instanced zones are nests: smol (5-man), big (raid), battle (BG), arena.
 	local inInstance, instanceType = IsInInstance()
@@ -34,12 +29,9 @@ function Vis:RefreshContext()
 	ctx.hasTarget = hasTarget or false
 	if hasTarget then
 		-- UnitCanAttack is true for neutral (yellow) mobs too; angy means red reaction only.
-		local okA, isEnemy = pcall(UnitIsEnemy, "player", "target")
-		ctx.targetAngy = okA and isEnemy or false
-		local okC, canAttack = pcall(UnitCanAttack, "player", "target")
-		ctx.targetSnacc = okC and canAttack or false
-		local okF, isFriend = pcall(UnitIsFriend, "player", "target")
-		ctx.targetFren = okF and isFriend or false
+		ctx.targetAngy = UnitIsEnemy("player", "target")
+		ctx.targetSnacc = UnitCanAttack("player", "target")
+		ctx.targetFren = UnitIsFriend("player", "target")
 	else
 		ctx.targetAngy = false
 		ctx.targetSnacc = false
@@ -48,14 +40,9 @@ function Vis:RefreshContext()
 
 	ctx.inFlock = IsInGroup()
 	ctx.inBigFlock = IsInRaid()
-	local okV, pvp = pcall(UnitIsPVP, "player")
-	ctx.pvpRuffled = (okV and pvp) or false
-	ctx.warMode = (C_PvP and C_PvP.IsWarModeActive and C_PvP.IsWarModeActive()) or false
-
-	-- Plain return; keep the last good value if the token doesn't resolve.
-	local okP, displayPower = pcall(UnitPowerType, "player")
-	if okP then self.displayPower = displayPower end
-	ctx.displayPower = self.displayPower
+	ctx.pvpRuffled = UnitIsPVP("player")
+	ctx.warMode = C_PvP.IsWarModeActive()
+	ctx.displayPower = UnitPowerType("player")
 
 	local forms = Chonk.Forms:Get()
 	for k, v in pairs(forms) do
@@ -107,8 +94,7 @@ function Vis:ProcessAll()
 	-- The safety ticker can fire before PLAYER_LOGIN created the DB.
 	if not (Chonk.db and Chonk.db.profile) then return end
 
-	local bars = Chonk.BarFactory and Chonk.BarFactory.bars
-	if not bars then return end
+	local bars = Chonk.BarFactory.bars
 
 	-- Unlocked = positioning preview: every enabled bar shows.
 	if not Chonk.db.profile.locked then

@@ -78,9 +78,7 @@ Chonk.Forms = Forms
 local DRUID = 11
 
 function Forms:Get()
-	local formId
-	local ok, id = pcall(GetShapeshiftFormID)   -- no-arg untainted global -> plain number or nil
-	if ok then formId = id end
+	local formId = GetShapeshiftFormID()
 
 	local ctx = {
 		formId = formId,

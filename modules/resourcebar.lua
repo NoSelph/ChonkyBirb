@@ -133,7 +133,7 @@ function ResourceBar:StyleBorder(frame, on)
 	if on and bdEdge and bdEdge ~= "None" and (bdSize or 0) > 0 then
 		local px = H.PixelBase(self.container)
 		frame:SetBackdrop({ edgeFile = LSM:Fetch("border", bdEdge) or DEFAULT_BORDER, edgeSize = H.Snap(bdSize, px) })
-		if frame.backdropInfo then frame:SetupTextureCoordinates() end   -- a frame inside an aura button runs no OnSizeChanged
+		frame:SetupTextureCoordinates()   -- a frame inside an aura button runs no OnSizeChanged
 		local bc = eff(cfg.border, def.border, "color") or { 0, 0, 0, 1 }
 		frame:SetBackdropBorderColor(bc[1], bc[2], bc[3], bc[4] or 1)
 	else
@@ -421,8 +421,7 @@ function ResourceBar:LayoutPips(count)
 			self.pips[i] = pip
 		end
 		pip:SetStatusBarTexture(tex)
-		local fill = pip:GetStatusBarTexture()
-		if fill then fill:SetDrawLayer("BORDER") end
+		pip:GetStatusBarTexture():SetDrawLayer("BORDER")
 		pip:SetStatusBarColor(onR, onG, onB, onA)
 		pip.bg:SetColorTexture(dimR, dimG, dimB, dimA)
 		pip:SetMinMaxValues(i - 1, i)
@@ -629,14 +628,12 @@ function ResourceBar:ApplyMarkerValues(hosts, max)
 end
 
 function ResourceBar:UpdateMarkers()
-	if H.IsNil(self._max) then return end
 	self:ApplyMarkerValues(self.markerHosts, self._max)
 end
 
 -- No per-frame gate, a proc landing the same frame as a handled event still has to repaint.
 function ResourceBar:Update()
 	if not self.cfg or not self.cfg.enabled then return end
-	if not UnitExists("player") then return end
 
 	if self.isAuraBar then
 		self:UpdateAuraBar()
@@ -661,14 +658,9 @@ function ResourceBar:FormatText(index, cur, max)
 	local c = Chonk.Text:Compile(self.cfg.texts[index].text)
 	local keys = c.keys
 	for j = 1, #keys do
-		local fn = Chonk.TextTags[keys[j]]
-		local ok, s = pcall(fn, ctx)
-		if not ok then s = "" end   -- only test ok: `s or ""` would boolean-test a secret
-		vals[j] = s
+		vals[j] = Chonk.TextTags[keys[j]](ctx)
 	end
-	local ok, out = pcall(string.format, c.format, unpack(vals, 1, #keys))
-	if not ok then out = "" end
-	return out
+	return string.format(c.format, unpack(vals, 1, #keys))
 end
 
 function ResourceBar:RefreshTexts(cur, max)
@@ -695,17 +687,15 @@ function ResourceBar:UpdateContinuous()
 	local source = self.desc.source
 	local handler = Chonk.Sources[source]
 	if source == "health" then
-		max = H.UnitHealthMax("player")
-		cur = H.UnitHealth("player")
+		max = UnitHealthMax("player")
+		cur = UnitHealth("player")
 	elseif handler then
 		cur, max = handler(self)   -- bespoke class resources (stagger, soul fragments, ...)
 	else
 		-- Display-modified values (Astral Power & co are shown at 1/10 of raw).
-		max = H.UnitPowerMax("player", self.powerType, false)
-		cur = H.UnitPower("player", self.powerType, false)
+		max = UnitPowerMax("player", self.powerType, false)
+		cur = UnitPower("player", self.powerType, false)
 	end
-	-- IsNil = failed pcall, checked without comparing a secret.
-	if H.IsNil(max) or H.IsNil(cur) then return end
 	self._max = max
 
 	self.bar:SetMinMaxValues(0, max)
@@ -714,13 +704,11 @@ function ResourceBar:UpdateContinuous()
 	if self._colorCurve then
 		local color
 		if source == "health" then
-			color = H.UnitHealthPercent("player", false, self._colorCurve)
+			color = UnitHealthPercent("player", false, self._colorCurve)
 		else
 			color = H.PowerPercent(self.powerType, self._colorCurve)
 		end
-		if color then
-			self.bar:SetStatusBarColor(color:GetRGBA())
-		end
+		self.bar:SetStatusBarColor(color:GetRGBA())
 	end
 
 	if source == "health" then self:UpdateHealPrediction() end
@@ -732,9 +720,7 @@ end
 -- A pip mid-recharge with a colour override gets its restore value refreshed instead.
 function ResourceBar:ApplyPipCurveColor()
 	if not (self._colorCurve and self.powerType) then return end
-	local color = H.PowerPercent(self.powerType, self._colorCurve)
-	if not color then return end
-	local r, g, b, a = color:GetRGBA()
+	local r, g, b, a = H.PowerPercent(self.powerType, self._colorCurve):GetRGBA()
 	for i = 1, self.pipCount do
 		local pip = self.pips[i]
 		if pip.restoreColor then
@@ -754,8 +740,7 @@ function ResourceBar:UpdateSegmented()
 		else
 			self:LayoutPips(self.desc.maxNodes)
 		end
-		if not H.IsNil(max) then self._max = max end
-		if H.IsNil(cur) then return end
+		self._max = max
 		self._cur = cur
 		if states then
 			for i = 1, self.pipCount do
@@ -780,9 +765,9 @@ function ResourceBar:UpdateSegmented()
 	if self.desc.source == "aura" then
 		self:LayoutPips(self.desc.maxNodes)
 		self._max = self.desc.maxNodes
-		local aura = H.GetPlayerAura(self.desc.auraSpellID)
+		local aura = C_UnitAuras.GetPlayerAuraBySpellID(self.desc.auraSpellID)
 		local count = 0
-		if aura then count = aura.applications end   -- may be secret: assign, never test it
+		if aura then count = aura.applications end
 		self._cur = count
 		for i = 1, self.pipCount do
 			self.pips[i]:SetValue(count)
@@ -791,23 +776,20 @@ function ResourceBar:UpdateSegmented()
 		return
 	end
 
-	local max = H.UnitPowerMax("player", self.powerType, false)
+	local max = UnitPowerMax("player", self.powerType, false)
 	if H.IsUsableNumber(max) and max >= 1 then
 		self:LayoutPips(max)
 	else
 		self:LayoutPips(self.desc.maxNodes)
 	end
-	if not H.IsNil(max) then self._max = max end
-
-	if not self.powerType then return end
+	self._max = max
 
 	local cur
 	if self.powerType == Enum.PowerType.ComboPoints then
 		cur = H.ComboPoints()
 	else
-		cur = H.UnitPower("player", self.powerType, false)
+		cur = UnitPower("player", self.powerType, false)
 	end
-	if H.IsNil(cur) then return end
 	self._cur = cur
 
 	for i = 1, self.pipCount do
@@ -818,15 +800,15 @@ function ResourceBar:UpdateSegmented()
 end
 
 local function castingSpellID()
-	local ok, _, _, _, _, _, _, _, _, spellID = pcall(UnitCastingInfo, "player")
-	if ok then return spellID end
+	local _, _, _, _, _, _, _, _, spellID = UnitCastingInfo("player")
+	return spellID
 end
 
 local function currentCastSpellID()
 	local spellID = castingSpellID()
 	if spellID ~= nil then return spellID end
-	local okc, _, _, _, _, _, _, _, chSpellID = pcall(UnitChannelInfo, "player")
-	if okc then return chSpellID end
+	local _, _, _, _, _, _, _, chSpellID = UnitChannelInfo("player")
+	return chSpellID
 end
 
 -- Cast prediction: while casting a known generator of this bar's resource, preview the curated gain as a ghost.
@@ -835,7 +817,7 @@ function ResourceBar:UpdateCastOverlay()
 	local amount
 	if self.cfg.castPredict and self.powerType then
 		local spellID = currentCastSpellID()
-		if H.IsUsableNumber(spellID) then   -- a secret spellID can't be used as a table key
+		if spellID ~= nil then
 			local entry = Chonk.CastGen[spellID]
 			if entry and entry.pt == self.powerType then
 				amount = entry.amount or (entry.bySpec and entry.bySpec[H.PlayerSpecIndex()])
@@ -849,8 +831,7 @@ function ResourceBar:UpdateCastOverlay()
 	end
 
 	local overlay = self.castOverlay
-	if not overlay then return end
-	if amount and (self.cfg.fillDirection or "right") == "right" and not H.IsNil(self._max) then
+	if amount and (self.cfg.fillDirection or "right") == "right" then
 		if self.cfg.castColorMode ~= "custom" then
 			-- Live bar color, curve-recolored included, passed straight through.
 			local r, g, b = self.bar:GetStatusBarColor()
@@ -869,7 +850,7 @@ function ResourceBar:UpdateCostOverlay()
 	local overlay = self.costOverlay
 	if not overlay then return end
 	local cost
-	if self.cfg.castCost and not H.IsNil(self._max) then
+	if self.cfg.castCost then
 		local spellID = castingSpellID()
 		if spellID ~= nil then cost = H.SpellPowerCost(spellID, self.powerType) end
 	end
@@ -894,7 +875,6 @@ function ResourceBar:UpdateCastPips(gain)
 		return
 	end
 
-	if H.IsNil(self._cur) then return end
 	if not casts then casts = {}; self.castPips = casts end
 
 	local tex = LSM:Fetch("statusbar", self.cfg.texture) or DEFAULT_TEXTURE
