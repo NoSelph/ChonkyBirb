@@ -51,6 +51,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = "清除此文字自訂的字型，改為跟隨全域預設字型。"
 L["Strata"] = "框架層級"
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = "顯示層級。較高層級的計量條會完全遮蓋較低層級者（包含文字）。"
+L["Smooth fill"] = "平滑填充"
+L["The bar glides to its new value instead of jumping to it."] = "計量條平滑過渡到新數值，而不是直接跳變。"
 L["Copy settings from"] = "複製設定來源"
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = "將另一個計量條的外觀與位置複製到此條。標籤、顯示條件與啟用狀態維持不變。"
 L["Cast Prediction"] = "施法預測"

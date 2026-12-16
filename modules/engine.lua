@@ -53,7 +53,7 @@ function Engine:UpdatePredictionTicker()
 	end
 	if Chonk.BarFactory.hasHealPrediction then
 		self.predictionTicker = C_Timer.NewTicker(0.5, function()
-			Chonk.BarFactory:UpdateHealthBars()
+			Chonk.BarFactory:UpdateHealthBars(true)
 		end)
 	end
 end
@@ -66,7 +66,7 @@ function Engine:UpdateStaggerTicker()
 	end
 	if Chonk.BarFactory.hasStagger then
 		self.staggerTicker = C_Timer.NewTicker(0.25, function()
-			Chonk.BarFactory:UpdateAll()
+			Chonk.BarFactory:UpdateAll(true)
 		end)
 	end
 end
@@ -101,6 +101,6 @@ driver:SetScript("OnEvent", function(_, event)
 	if REBUILD_EVENTS[event] then
 		Engine:ScheduleRebuild()
 	else
-		Chonk.BarFactory:UpdateAll()
+		Chonk.BarFactory:UpdateAll(true)
 	end
 end)

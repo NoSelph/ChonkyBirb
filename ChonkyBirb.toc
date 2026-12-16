@@ -8,6 +8,7 @@
 ## Notes-itIT: Barre delle risorse per specializzazione: previsione del lancio, colore in base alla percentuale, visibilità condizionale.
 ## Notes-koKR: 전문화별 자원 바, 시전 예측, 백분율 색상, 조건부 표시.
 ## Notes-ptBR: Barras de recursos por especialização: previsão de lançamento, cor por porcentagem, visibilidade condicional.
+## Notes-ptPT: Barras de recursos por especialização: previsão de lançamento, cor por porcentagem, visibilidade condicional.
 ## Notes-ruRU: Полосы ресурсов для каждой специализации: прогноз заклинаний, цвет по проценту, условное отображение.
 ## Notes-zhCN: 各专精资源条，施法预演、百分比变色、条件显隐等。
 ## Notes-zhTW: 各專精資源條，施法預測、百分比變色、條件顯隱。

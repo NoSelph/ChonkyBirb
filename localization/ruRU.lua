@@ -51,6 +51,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = "Сбрасывает собственный шрифт этого текста, чтобы он следовал общему шрифту."
 L["Strata"] = "Слой"
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = "Слой отображения. Полоса на более высоком слое полностью перекрывает нижнюю (включая текст)."
+L["Smooth fill"] = "Плавное заполнение"
+L["The bar glides to its new value instead of jumping to it."] = "Полоса плавно переходит к новому значению вместо мгновенного скачка."
 L["Copy settings from"] = "Копировать настройки из"
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = "Копирует внешний вид и положение другой полосы на эту. Теги, отображение и состояние включения сохраняются."
 L["Cast Prediction"] = "Прогноз заклинания"

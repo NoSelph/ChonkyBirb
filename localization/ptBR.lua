@@ -1,4 +1,6 @@
-local L = LibStub("AceLocale-3.0"):NewLocale("ChonkyBirb", "ptBR", false)
+-- The European Portuguese client (ptPT) ships this same translation.
+local AceLocale = LibStub("AceLocale-3.0")
+local L = AceLocale:NewLocale("ChonkyBirb", "ptBR", false) or AceLocale:NewLocale("ChonkyBirb", "ptPT", false)
 if not L then return end
 
 -- Resource names
@@ -51,6 +53,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = "Remove a fonte personalizada deste texto para que ele siga a fonte padrão global."
 L["Strata"] = "Estrato"
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = "Camada de exibição. Uma barra em um estrato superior cobre totalmente uma de estrato inferior (texto incluído)."
+L["Smooth fill"] = "Preenchimento suave"
+L["The bar glides to its new value instead of jumping to it."] = "A barra desliza até o novo valor em vez de pular para ele."
 L["Copy settings from"] = "Copiar configurações de"
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = "Copia a aparência e a posição de outra barra para esta. As tags, a visibilidade e o estado de ativação são mantidos."
 L["Cast Prediction"] = "Previsão de lançamento"

@@ -46,6 +46,7 @@ local defaults = {
 		-- Global appearance defaults; per-bar/per-text fields stay nil until overridden (see eff()).
 		barDefaults = {
 			strata = "LOW",   -- pip bars are seeded to MEDIUM so they can sit on top (see seedBar)
+			smooth = false,
 			font = { face = "Roboto Medium", size = 12, outline = "SHADOW", color = { 1, 1, 1 },
 			         shadowColor = { 0, 0, 0, 1 }, shadowX = 1, shadowY = -1 },
 			border = { edge = "ChonkyBirb 1PX", size = 1, color = { 0, 0, 0, 1 } },

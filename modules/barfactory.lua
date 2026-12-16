@@ -110,15 +110,15 @@ function BarFactory:Refresh()
 	self:UpdateAll()
 end
 
-function BarFactory:UpdateAll()
+function BarFactory:UpdateAll(ease)
 	for i = 1, #self.bars do
-		self.bars[i]:Update()
+		self.bars[i]:Update(ease)
 	end
 end
 
-function BarFactory:UpdateHealthBars()
+function BarFactory:UpdateHealthBars(ease)
 	for i = 1, #self.bars do
 		local bar = self.bars[i]
-		if bar.desc.source == "health" then bar:Update() end
+		if bar.desc.source == "health" then bar:Update(ease) end
 	end
 end

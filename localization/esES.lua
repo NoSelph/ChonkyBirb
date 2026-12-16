@@ -51,6 +51,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = "Elimina la fuente personalizada de este texto para que siga la fuente global."
 L["Strata"] = "Estrato"
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = "Capa de visualización. Una barra en un estrato superior cubre por completo a una inferior (texto incluido)."
+L["Smooth fill"] = "Llenado suave"
+L["The bar glides to its new value instead of jumping to it."] = "La barra se desliza hacia su nuevo valor en lugar de saltar a él."
 L["Copy settings from"] = "Copiar ajustes de"
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = "Copia el aspecto y la posición de otra barra en esta. Se conservan las etiquetas, la visibilidad y el estado de activación."
 L["Cast Prediction"] = "Predicción de lanzamiento"

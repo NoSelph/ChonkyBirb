@@ -107,10 +107,14 @@ function Vis:ProcessAll()
 	self:RefreshContext()
 	for i = 1, #bars do
 		local bar = bars[i]
+		local c = bar.container
 		if not bar.cfg.enabled then
-			bar.container:Hide()
+			c:Hide()
 		else
-			bar.container:SetShown(self:ShouldShow(self.context, bar.cfg.visibility, bar))
+			local show = self:ShouldShow(self.context, bar.cfg.visibility, bar)
+			local back = show and not c:IsShown()
+			c:SetShown(show)
+			if back then bar:SnapFill() end
 		end
 	end
 end

@@ -164,13 +164,13 @@ local function styleFill(sb, tex, vertical, reverse, r, g, b, a)
 end
 
 -- Stack-driven fill, or a full one for a presence aura: the button only exists while the aura is up.
-local function feedFill(self, btn, sb, lo, hi)
+local function feedFill(self, btn, sb, lo, hi, interp)
 	if self._auraStackless then
 		btn:ClearApplicationBar()
 		sb:SetMinMaxValues(0, 1)
 		sb:SetValue(1)
 	else
-		btn:SetApplicationBar(sb, { minApplications = lo, maxApplications = hi })
+		btn:SetApplicationBar(sb, { minApplications = lo, maxApplications = hi, interpolation = interp })
 	end
 end
 
@@ -272,12 +272,15 @@ local function applyLayout(self, pool)
 	end
 	self._auraInside = follow
 
+	-- Only a stack change glides, the aura showing up or dropping still lands straight.
+	local interp = self:IsSmooth() and Enum.StatusBarInterpolation.ExponentialEaseOut or nil
+
 	if pips then
 		main.btn:ClearApplicationBar()
 		main.sb:Hide()
 	else
 		styleFill(main.sb, tex, vertical, reverse, r, g, b, alpha)
-		feedFill(self, main.btn, main.sb, 0, max)
+		feedFill(self, main.btn, main.sb, 0, max, interp)
 	end
 
 	local used = {}
@@ -308,7 +311,7 @@ local function applyLayout(self, pool)
 					span.btn:SetFrameLevel(level)
 					quiet(span.btn)
 					styleFill(span.sb, tex, vertical, reverse, col[1], col[2], col[3], col[4] or 1)
-					span.btn:SetApplicationBar(span.sb, { minApplications = from, maxApplications = max })
+					span.btn:SetApplicationBar(span.sb, { minApplications = from, maxApplications = max, interpolation = interp })
 				end
 			end
 		end

@@ -51,6 +51,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = "清除该文本自定义字体，恢复跟随全局默认字体。"
 L["Strata"] = "显示层级"
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = "显示层级。高层级条体会完全遮挡低层级条体（包含文字）。"
+L["Smooth fill"] = "平滑填充"
+L["The bar glides to its new value instead of jumping to it."] = "条体平滑过渡到新数值，而不是直接跳变。"
 L["Copy settings from"] = "复制设置自"
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = "将其他条体的外观与位置复制到此条。标签、显示条件与启用状态保持不变。"
 L["Cast Prediction"] = "施法预演"

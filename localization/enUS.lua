@@ -51,6 +51,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = true
 L["Strata"] = true
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = true
+L["Smooth fill"] = true
+L["The bar glides to its new value instead of jumping to it."] = true
 L["Copy settings from"] = true
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = true
 L["Cast Prediction"] = true

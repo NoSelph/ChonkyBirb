@@ -51,6 +51,8 @@ L["Clear this bar's border & background overrides so they follow the global defa
 L["Clear this text's font overrides so it follows the global default font."] = "이 텍스트의 글꼴 개별 설정을 지우고 전역 기본 글꼴을 따르게 합니다."
 L["Strata"] = "표시 층"
 L["Display layer. A bar on a higher strata fully covers a lower one (text included)."] = "표시 층입니다. 더 높은 층의 바는 낮은 층의 바를 (텍스트 포함) 완전히 가립니다."
+L["Smooth fill"] = "부드러운 채우기"
+L["The bar glides to its new value instead of jumping to it."] = "바가 새 값으로 바로 바뀌는 대신 부드럽게 이동합니다."
 L["Copy settings from"] = "설정 복사 원본"
 L["Copy another bar's look + position onto this one. Tags, visibility and the enabled state are kept."] = "다른 바의 외형과 위치를 이 바에 복사합니다. 태그, 표시 조건, 활성화 상태는 유지됩니다."
 L["Cast Prediction"] = "시전 예측"

@@ -9,6 +9,9 @@ local DEFAULT_BORDER = [[Interface\AddOns\ChonkyBirb\media\textures\CHONK1PXBord
 
 local GHOST_ALPHA = 0.35
 
+local IMMEDIATE = Enum.StatusBarInterpolation.Immediate
+local EASE_OUT = Enum.StatusBarInterpolation.ExponentialEaseOut
+
 -- The cost veil sticks this corner to the fill's end edge and fills back over it.
 local COST_ANCHOR = {
 	right = { point = "TOPRIGHT",   reverse = true },
@@ -104,6 +107,10 @@ local function eff(ov, def, key)
 	local v = ov and ov[key]
 	if v == nil then return def[key] end
 	return v
+end
+
+function ResourceBar:IsSmooth()
+	return eff(self.cfg, Chonk.db.profile.barDefaults, "smooth") == true
 end
 
 -- How far the bar sits inside the frame, in snapped pixels; 0 without a border.
@@ -632,7 +639,8 @@ function ResourceBar:UpdateMarkers()
 end
 
 -- No per-frame gate, a proc landing the same frame as a handled event still has to repaint.
-function ResourceBar:Update()
+-- Only game events and the tickers pass ease, a repaint has to land straight on the value.
+function ResourceBar:Update(ease)
 	if not self.cfg or not self.cfg.enabled then return end
 
 	if self.isAuraBar then
@@ -640,11 +648,25 @@ function ResourceBar:Update()
 	elseif self.segmented then
 		self:UpdateSegmented()
 	else
-		self:UpdateContinuous()
+		self:UpdateContinuous((ease and self:IsSmooth()) and EASE_OUT or IMMEDIATE)
 	end
 	self:UpdateCastOverlay()
 	self:UpdateCostOverlay()
 	self:UpdateMarkers()
+end
+
+-- A bar coming back on screen lands on its value, no glide in from wherever it sat when it got hidden.
+function ResourceBar:SnapFill()
+	if self.segmented or self.isAuraBar or not self:IsSmooth() then return end
+	self.bar:SetToTargetValue()
+	local active = self.predActive
+	if not active then return end
+	for i = 1, #active do
+		local feed = active[i]
+		for j = 1, #feed do
+			feed[j]:SetToTargetValue()
+		end
+	end
 end
 
 -- One field's string for the given values. string.format on secrets is whitelisted and SetText takes secrets (Text aspect).
@@ -682,7 +704,7 @@ function ResourceBar:RefreshTexts(cur, max)
 	end
 end
 
-function ResourceBar:UpdateContinuous()
+function ResourceBar:UpdateContinuous(interp)
 	local max, cur
 	local source = self.desc.source
 	local handler = Chonk.Sources[source]
@@ -698,8 +720,8 @@ function ResourceBar:UpdateContinuous()
 	end
 	self._max = max
 
-	self.bar:SetMinMaxValues(0, max)
-	self.bar:SetValue(cur)
+	self.bar:SetMinMaxValues(0, max, interp)
+	self.bar:SetValue(cur, interp)
 
 	if self._colorCurve then
 		local color
@@ -711,7 +733,7 @@ function ResourceBar:UpdateContinuous()
 		self.bar:SetStatusBarColor(color:GetRGBA())
 	end
 
-	if source == "health" then self:UpdateHealPrediction() end
+	if source == "health" then self:UpdateHealPrediction(interp) end
 	self:RefreshTexts(cur, max)
 end
 

@@ -674,7 +674,7 @@ end
 -- Copy from = visual look + position only (texts/visibility/enabled stay).
 -- Explicit field list because AceDB serves defaults via metatable and pairs() would miss them.
 local COPY_FIELDS = { "width", "height", "texture", "border", "background", "color", "segment",
-	"fillDirection", "strata", "position" }
+	"fillDirection", "smooth", "strata", "position" }
 
 local function copyBarSettings(srcId, dstId)
 	if srcId == dstId then return end
@@ -961,6 +961,12 @@ local function buildBarGroup(desc, order)
 				},
 				sorting = FILL_DIRECTIONS, arg = p .. "fillDirection", get = get, set = set,
 			},
+			smooth = {
+				order = 18.5, type = "toggle", name = L["Smooth fill"],
+				desc = L["The bar glides to its new value instead of jumping to it."],
+				hidden = desc.kind == "segmented",
+				arg = { p .. "smooth", "barDefaults.smooth" }, get = getInh, set = setInh,
+			},
 			pipGap = {
 				order = 19, type = "range", name = L["Segment Spacing"],
 				desc = L["Gap between segments, in pixels."],
@@ -1045,7 +1051,7 @@ local function buildBarGroup(desc, order)
 					local b = Chonk.db.profile.bars[id]
 					wipe(b.border)
 					wipe(b.background)
-					b.strata = nil   -- back to inheriting barDefaults.strata
+					b.strata, b.smooth = nil, nil   -- back to inheriting barDefaults
 					Chonk:ApplySettings()
 					AceConfigRegistry:NotifyChange("ChonkyBirb")
 				end,
@@ -1439,6 +1445,11 @@ local function buildGeneralGroup()
 				desc = L["Display layer. A bar on a higher strata fully covers a lower one (text included)."],
 				values = STRATA_VALUES, sorting = STRATA_SORT,
 				arg = "barDefaults.strata", get = get, set = set,
+			},
+			smooth = {
+				order = 19.5, type = "toggle", name = L["Smooth fill"],
+				desc = L["The bar glides to its new value instead of jumping to it."],
+				arg = "barDefaults.smooth", get = get, set = set,
 			},
 			autoHideHeader = { order = 20, type = "header", name = L["Auto-hide all bars while"] },
 			autoHideMounted = {

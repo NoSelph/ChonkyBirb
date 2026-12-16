@@ -217,7 +217,7 @@ function ResourceBar:LayoutHealPrediction()
 end
 
 -- Amounts and max come out secret and go straight into the StatusBars.
-function ResourceBar:UpdateHealPrediction()
+function ResourceBar:UpdateHealPrediction(interp)
 	local calc, active = self.healCalc, self.predActive
 	if not (calc and active) then return end
 	UnitGetDetailedHealPrediction("player", nil, calc)
@@ -226,8 +226,8 @@ function ResourceBar:UpdateHealPrediction()
 		local feed = active[i]
 		local amount = calc[feed.getter](calc)
 		for j = 1, #feed do
-			feed[j]:SetMinMaxValues(0, max)
-			feed[j]:SetValue(amount)
+			feed[j]:SetMinMaxValues(0, max, interp)
+			feed[j]:SetValue(amount, interp)
 		end
 	end
 end
