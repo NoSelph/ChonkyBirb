@@ -1,6 +1,4 @@
--- The European Portuguese client (ptPT) ships this same translation.
-local AceLocale = LibStub("AceLocale-3.0")
-local L = AceLocale:NewLocale("ChonkyBirb", "ptBR", false) or AceLocale:NewLocale("ChonkyBirb", "ptPT", false)
+local L = LibStub("AceLocale-3.0"):NewLocale("ChonkyBirb", "ptBR", false)
 if not L then return end
 
 -- Resource names
